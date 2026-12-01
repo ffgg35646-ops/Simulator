@@ -10,6 +10,30 @@
   let serialMonitorTimer = null;
   let records = desktop ? [] : readJSON(STORAGE_KEY, []);
   let settings = readJSON(SETTINGS_KEY, { systemName: 'Weighbridge 120T' });
+  const DEFAULT_WEIGHT_FIELDS = [
+    { id: 'customer', key: 'customer', label: 'اسم العميل / الشركة', placeholder: 'اسم العميل أو الشركة', type: 'text', enabled: true, builtin: true },
+    { id: 'customerType', key: 'customerType', label: 'تصنيف الجهة', type: 'select', enabled: true, builtin: true },
+    { id: 'driver', key: 'driver', label: 'اسم السائق', placeholder: 'اسم السائق', type: 'text', enabled: true, builtin: true },
+    { id: 'shipment', key: 'shipment', label: 'اسم الشحنة', placeholder: 'اسم أو وصف الشحنة', type: 'text', enabled: true, builtin: true },
+    { id: 'governorate', key: 'governorate', label: 'المحافظة', placeholder: 'اكتب المحافظة', type: 'text', enabled: true, builtin: true },
+    { id: 'movementType', key: 'movementType', label: 'نوع الحركة', type: 'select', enabled: true, builtin: true },
+    { id: 'plate', key: 'plate', label: 'رقم السيارة', placeholder: 'مثال: أ ب ج 1234', type: 'text', enabled: true, builtin: true },
+    { id: 'trailer', key: 'trailer', label: 'رقم المقطورة', placeholder: 'رقم المقطورة', type: 'text', enabled: true, builtin: true }
+  ];
+  const DEFAULT_TICKET_FIELDS = [
+    { id: 'ticket-location', kind: 'text', label: 'مدينة السادات\nالمدفن الصحي' },
+    { id: 'ticket-customer', kind: 'field', key: 'customer', label: 'اسم العميل' },
+    { id: 'ticket-driver', kind: 'field', key: 'driver', label: 'اسم السائق' },
+    { id: 'ticket-movement', kind: 'field', key: 'movementType', label: 'نوع الحركة' },
+    { id: 'ticket-plate', kind: 'field', key: 'plate', label: 'رقم السيارة' },
+    { id: 'ticket-trailer', kind: 'field', key: 'trailer', label: 'رقم المقطورة' },
+    { id: 'ticket-governorate', kind: 'field', key: 'governorate', label: 'المحافظة' },
+    { id: 'ticket-shipment', kind: 'field', key: 'shipment', label: 'اسم الشحنة' },
+    { id: 'ticket-date', kind: 'field', key: 'createdAt', label: 'تاريخ العملية' },
+    { id: 'ticket-first', kind: 'field', key: 'firstWeight', label: 'الوزنة الأولى' },
+    { id: 'ticket-second', kind: 'field', key: 'secondWeight', label: 'الوزنة الثانية' },
+    { id: 'ticket-net', kind: 'field', key: 'netWeight', label: 'صافي الحمولة' }
+  ];
   let liveWeight = 0;
   let rawScaleWeight = null;
   let isStable = true;
@@ -54,6 +78,270 @@
     if (desktop) window.desktopBridge.setItem(key, serialized);
     else localStorage.setItem(key, serialized);
   }
+
+  function getWeightFields() {
+    if (!Array.isArray(settings.weightFields)) settings.weightFields = JSON.parse(JSON.stringify(DEFAULT_WEIGHT_FIELDS));
+    return settings.weightFields;
+  }
+  function getTicketFields() {
+    if (!Array.isArray(settings.ticketFields)) settings.ticketFields = JSON.parse(JSON.stringify(DEFAULT_TICKET_FIELDS));
+    return settings.ticketFields;
+  }
+  function weightFieldDomId(field, supervisor) {
+    const ids = {
+      customer: supervisor ? 'supervisorCustomer' : 'customerInput',
+      customerType: supervisor ? 'supervisorCustomerType' : 'customerTypeInput',
+      driver: supervisor ? 'supervisorDriver' : 'driverInput',
+      shipment: supervisor ? 'supervisorShipment' : 'shipmentInput',
+      governorate: supervisor ? 'supervisorGovernorate' : 'governorateInput',
+      movementType: supervisor ? 'supervisorMovementType' : 'movementTypeInput',
+      plate: supervisor ? 'supervisorPlate' : 'plateInput',
+      trailer: supervisor ? 'supervisorTrailer' : 'trailerInput'
+    };
+    return ids[field.id] || ((supervisor ? 'supervisorCustom_' : 'custom_') + field.id);
+  }
+  function renderWeightFieldControl(field, supervisor, record) {
+    const id = weightFieldDomId(field, supervisor);
+    const storedValue = field.builtin
+      ? (record ? record[field.key] : '')
+      : (record?.customFields?.[field.key] ?? '');
+    const value = storedValue === '—' ? '' : String(storedValue ?? '');
+    let control = '';
+    if (field.id === 'customerType') {
+      control = '<select id="' + esc(id) + '" data-weight-field="' + esc(field.id) + '" data-weight-key="' + esc(field.key) + '">' +
+        '<option value="customer"' + (value !== 'company' ? ' selected' : '') + '>عميل</option>' +
+        '<option value="company"' + (value === 'company' ? ' selected' : '') + '>شركة</option></select>';
+    } else if (field.id === 'movementType') {
+      control = '<select id="' + esc(id) + '" data-weight-field="' + esc(field.id) + '" data-weight-key="' + esc(field.key) + '">' +
+        '<option value="وارد"' + (value !== 'صادر' ? ' selected' : '') + '>وارد</option>' +
+        '<option value="صادر"' + (value === 'صادر' ? ' selected' : '') + '>صادر</option></select>';
+    } else {
+      const type = ['text', 'number', 'date'].includes(field.type) ? field.type : 'text';
+      control = '<input id="' + esc(id) + '" type="' + type + '" data-weight-field="' + esc(field.id) + '" data-weight-key="' + esc(field.key) + '"' +
+        (type === 'number' ? ' step="any"' : '') +
+        ' placeholder="' + esc(field.placeholder || field.label || '') + '" value="' + esc(value) + '" />';
+    }
+    return '<label>' + esc(field.label) + control + '</label>';
+  }
+  function renderConfiguredWeightForms(supervisorRecord = null) {
+    const fields = getWeightFields().filter(field => field.enabled !== false);
+    const main = $('ticketDetailsFields');
+    const supervisor = $('supervisorTicketDetailsFields');
+    if (main) main.innerHTML = fields.map(field => renderWeightFieldControl(field, false, null)).join('');
+    if (supervisor) supervisor.innerHTML = fields.map(field => renderWeightFieldControl(field, true, supervisorRecord)).join('');
+  }
+  function collectConfiguredWeightDetails(containerId) {
+    const details = { customFields: {} };
+    const host = $(containerId);
+    if (!host) return details;
+    host.querySelectorAll('[data-weight-field]').forEach(input => {
+      const fieldId = input.dataset.weightField;
+      const field = getWeightFields().find(item => item.id === fieldId);
+      if (!field || field.enabled === false) return;
+      const value = String(input.value ?? '').trim();
+      if (field.builtin) details[field.key] = value;
+      else details.customFields[field.key] = value || '—';
+    });
+    return details;
+  }
+  function mergeConfiguredWeightDetails(details, existingRecord = null) {
+    const merged = {
+      plate: '—',
+      trailer: '—',
+      driver: '—',
+      customer: '—',
+      customerType: 'customer',
+      shipment: '—',
+      governorate: '—',
+      movementType: 'وارد',
+      ...(existingRecord || {})
+    };
+    getWeightFields().forEach(field => {
+      if (field.enabled === false) return;
+      if (field.builtin && Object.prototype.hasOwnProperty.call(details, field.key)) {
+        merged[field.key] = details[field.key] || (field.key === 'movementType' ? 'وارد' : '—');
+      }
+    });
+    merged.customFields = { ...(existingRecord?.customFields || {}), ...(details.customFields || {}) };
+    return merged;
+  }
+  function isWeightFieldEnabled(fieldId) {
+    return getWeightFields().some(field => field.id === fieldId && field.enabled !== false);
+  }
+  function availableTicketFieldOptions() {
+    const options = [
+      { key: 'firstWeight', label: 'الوزنة الأولى' },
+      { key: 'secondWeight', label: 'الوزنة الثانية' },
+      { key: 'netWeight', label: 'صافي الحمولة' },
+      { key: 'createdAt', label: 'تاريخ ووقت العملية' },
+      { key: 'id', label: 'رقم التذكرة' },
+      { key: 'createdByUserName', label: 'اسم المستخدم' },
+      { key: 'source', label: 'مصدر الوزن' }
+    ];
+    getWeightFields().filter(field => field.enabled !== false).forEach(field => {
+      if (!options.some(option => option.key === field.key)) options.push({ key: field.key, label: field.label });
+    });
+    return options;
+  }
+  function ticketValue(record, key) {
+    if (key === 'firstWeight' || key === 'secondWeight' || key === 'netWeight') return fmt(record[key]) + ' كجم';
+    if (key === 'createdAt') return record.createdAt ? stamp(new Date(record.createdAt)) : '—';
+    if (key === 'customerType') return record.customerType === 'company' ? 'شركة' : 'عميل';
+    if (key === 'id') return record.id || '—';
+    const value = Object.prototype.hasOwnProperty.call(record, key)
+      ? record[key]
+      : record.customFields?.[key];
+    return value === undefined || value === null || value === '' ? '—' : String(value);
+  }
+  function persistLayoutSettings(message = 'تم حفظ إعدادات الوزن والبون') {
+    settings.weightFields = getWeightFields();
+    settings.ticketFields = getTicketFields();
+    writeJSON(SETTINGS_KEY, settings);
+    renderConfiguredWeightForms();
+    renderLayoutEditors();
+    if (message) showToast(message);
+  }
+  function renderWeightFieldEditor() {
+    const host = $('weightFieldEditor');
+    if (!host) return;
+    const fields = getWeightFields();
+    if (!fields.length) {
+      host.innerHTML = '<div class="layout-empty-state">لا توجد خانات في نموذج الوزن. أضف خانة جديدة من الأسفل.</div>';
+      return;
+    }
+    host.innerHTML = fields.map((field, index) =>
+      '<div class="layout-editor-row">' +
+        '<span class="layout-order">' + (index + 1) + '</span>' +
+        '<div class="layout-editor-main"><strong>' + esc(field.builtin ? 'حقل أساسي' : 'حقل مضاف') + '</strong>' +
+          '<input type="text" maxlength="60" value="' + esc(field.label) + '" data-weight-label="' + esc(field.id) + '" aria-label="اسم الحقل" /></div>' +
+        '<label class="layout-enabled"><input type="checkbox" data-weight-enabled="' + esc(field.id) + '"' + (field.enabled !== false ? ' checked' : '') + ' /> ظاهر</label>' +
+        '<div class="layout-row-actions">' +
+          '<button type="button" class="btn btn-outline" data-weight-move="up" data-field-id="' + esc(field.id) + '" aria-label="تحريك لأعلى"' + (index === 0 ? ' disabled' : '') + '>↑</button>' +
+          '<button type="button" class="btn btn-outline" data-weight-move="down" data-field-id="' + esc(field.id) + '" aria-label="تحريك لأسفل"' + (index === fields.length - 1 ? ' disabled' : '') + '>↓</button>' +
+          '<button type="button" class="btn btn-danger-ghost" data-weight-delete="' + esc(field.id) + '">حذف</button>' +
+        '</div>' +
+      '</div>'
+    ).join('');
+  }
+  function renderTicketFieldEditor() {
+    const host = $('ticketFieldEditor');
+    if (!host) return;
+    const fields = getTicketFields();
+    if (!fields.length) {
+      host.innerHTML = '<div class="layout-empty-state">البون فارغ. أضف حقولًا من نموذج الوزن.</div>';
+      return;
+    }
+    host.innerHTML = fields.map((field, index) => {
+      const isText = field.kind === 'text';
+      return '<div class="layout-editor-row">' +
+        '<span class="layout-order">' + (index + 1) + '</span>' +
+        '<div class="layout-editor-main"><strong>' + (isText ? 'نص ثابت في البون' : 'حقل من بيانات الوزن') + '</strong>' +
+          '<input type="text" maxlength="100" value="' + esc(field.label || '') + '" data-ticket-label="' + esc(field.id) + '" aria-label="اسم أو عنوان الحقل" />' +
+        '</div>' +
+        '<div class="layout-row-actions">' +
+          '<button type="button" class="btn btn-outline" data-ticket-move="up" data-field-id="' + esc(field.id) + '" aria-label="تحريك لأعلى"' + (index === 0 ? ' disabled' : '') + '>↑</button>' +
+          '<button type="button" class="btn btn-outline" data-ticket-move="down" data-field-id="' + esc(field.id) + '" aria-label="تحريك لأسفل"' + (index === fields.length - 1 ? ' disabled' : '') + '>↓</button>' +
+          '<button type="button" class="btn btn-danger-ghost" data-ticket-delete="' + esc(field.id) + '">حذف</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    const select = $('ticketAddFieldSelect');
+    if (select) {
+      const alreadyAdded = new Set(fields.filter(field => field.kind !== 'text').map(field => field.key));
+      const available = availableTicketFieldOptions().filter(option => !alreadyAdded.has(option.key));
+      select.innerHTML = '<option value="">اختر خانة من بيانات الوزن</option>' +
+        available.map(option => '<option value="' + esc(option.key) + '">' + esc(option.label) + '</option>').join('');
+      $('addTicketFieldButton').disabled = !available.length;
+    }
+  }
+  function renderLayoutEditors() {
+    renderWeightFieldEditor();
+    renderTicketFieldEditor();
+  }
+  function moveEditorItem(items, id, direction) {
+    const index = items.findIndex(item => item.id === id);
+    const next = index + (direction === 'up' ? -1 : 1);
+    if (index < 0 || next < 0 || next >= items.length) return false;
+    [items[index], items[next]] = [items[next], items[index]];
+    return true;
+  }
+  function showLayoutTab(tab) {
+    const weightActive = tab !== 'ticket';
+    $('weightLayoutPanel').hidden = !weightActive;
+    $('ticketLayoutPanel').hidden = weightActive;
+    document.querySelectorAll('[data-layout-tab]').forEach(button => {
+      button.classList.toggle('active', button.dataset.layoutTab === (weightActive ? 'weight' : 'ticket'));
+    });
+  }
+  function addWeightField() {
+    const label = $('newWeightFieldName').value.trim();
+    if (!label) {
+      showToast('اكتب اسم الخانة الجديدة أولًا');
+      $('newWeightFieldName').focus();
+      return;
+    }
+    const id = 'custom_' + Math.random().toString(36).slice(2, 9);
+    const type = $('newWeightFieldType').value === 'number' ? 'number' : $('newWeightFieldType').value === 'date' ? 'date' : 'text';
+    getWeightFields().push({ id, key: id, label, placeholder: label, type, enabled: true, builtin: false });
+    $('newWeightFieldName').value = '';
+    persistLayoutSettings('تمت إضافة الخانة إلى نموذج الوزن');
+  }
+  function addTicketField() {
+    const key = $('ticketAddFieldSelect').value;
+    if (!key) {
+      showToast('اختر خانة من بيانات الوزن أولًا');
+      return;
+    }
+    if (getTicketFields().some(field => field.kind !== 'text' && field.key === key)) {
+      showToast('هذه الخانة موجودة بالفعل في البون');
+      return;
+    }
+    const option = availableTicketFieldOptions().find(item => item.key === key);
+    if (!option) return;
+    getTicketFields().push({ id: 'ticket_' + key, kind: 'field', key, label: option.label });
+    persistLayoutSettings('تمت إضافة الخانة إلى البون');
+    showLayoutTab('ticket');
+  }
+  function addTicketStaticText() {
+    const value = $('newTicketStaticText').value.trim();
+    if (!value) {
+      showToast('اكتب النص الذي تريد إضافته للبون');
+      $('newTicketStaticText').focus();
+      return;
+    }
+    getTicketFields().push({ id: 'ticket_text_' + Math.random().toString(36).slice(2, 8), kind: 'text', label: value });
+    $('newTicketStaticText').value = '';
+    persistLayoutSettings('تمت إضافة النص إلى البون');
+    showLayoutTab('ticket');
+  }
+  function handleLayoutEditorClick(event) {
+    const weightMove = event.target.closest('[data-weight-move]');
+    if (weightMove) {
+      moveEditorItem(getWeightFields(), weightMove.dataset.fieldId, weightMove.dataset.weightMove);
+      persistLayoutSettings('تم تحديث ترتيب خانات الوزن');
+      return;
+    }
+    const weightDelete = event.target.closest('[data-weight-delete]');
+    if (weightDelete) {
+      settings.weightFields = getWeightFields().filter(field => field.id !== weightDelete.dataset.weightDelete);
+      persistLayoutSettings('تم حذف الخانة من نموذج الوزن');
+      return;
+    }
+    const ticketMove = event.target.closest('[data-ticket-move]');
+    if (ticketMove) {
+      moveEditorItem(getTicketFields(), ticketMove.dataset.fieldId, ticketMove.dataset.ticketMove);
+      persistLayoutSettings('تم تحديث ترتيب خانات البون');
+      showLayoutTab('ticket');
+      return;
+    }
+    const ticketDelete = event.target.closest('[data-ticket-delete]');
+    if (ticketDelete) {
+      settings.ticketFields = getTicketFields().filter(field => field.id !== ticketDelete.dataset.ticketDelete);
+      persistLayoutSettings('تم حذف الخانة من البون فقط');
+      showLayoutTab('ticket');
+    }
+  }
+
   function saveRecords() { writeJSON(STORAGE_KEY, records); renderAll(); }
   function fmt(value) { return Number(value || 0).toLocaleString('en-US'); }
   function now() { return new Date(); }
@@ -120,23 +408,15 @@
         return;
       }
     }
-    const plate = $('plateInput').value.trim();
-    if (!plate) {
+    const enteredDetails = collectConfiguredWeightDetails('ticketDetailsFields');
+    const plate = String(enteredDetails.plate || '').trim();
+    if (isWeightFieldEnabled('plate') && !plate) {
       $('formMessage').textContent = 'اكتب رقم السيارة أولًا.';
-      $('plateInput').focus();
+      $('plateInput')?.focus();
       return;
     }
+    const ticketDetails = mergeConfiguredWeightDetails(enteredDetails);
     const timestamp = now().toISOString();
-    const ticketDetails = {
-      plate,
-      trailer: $('trailerInput').value.trim() || '—',
-      driver: $('driverInput').value.trim() || '—',
-      customer: $('customerInput').value.trim() || '—',
-      customerType: $('customerTypeInput').value || 'customer',
-      shipment: $('shipmentInput').value.trim() || '—',
-      governorate: $('governorateInput').value || '—',
-      movementType: $('movementTypeInput').value || 'وارد'
-    };
     const acceptedFirstWeight = Math.round(firstWeight * 100) / 100;
     const acceptedSecondWeight = Math.round(secondWeight * 100) / 100;
     const record = {
@@ -187,6 +467,7 @@
     if (activeUser?.role !== 'supervisor') return;
     editingSupervisorRecordId = null;
     $('supervisorAddForm').reset();
+    renderConfiguredWeightForms();
     $('supervisorAddTitle').textContent = 'إضافة عملية وزن';
     $('supervisorSaveRecord').textContent = 'حفظ وإصدار البون';
     setSupervisorModalDateTime(now());
@@ -209,14 +490,7 @@
     $('supervisorSaveRecord').textContent = 'حفظ التعديلات وإصدار البون';
     $('supervisorFirstWeight').value = record.firstWeight ?? '';
     $('supervisorSecondWeight').value = record.secondWeight ?? '';
-    $('supervisorPlate').value = record.plate || '';
-    $('supervisorTrailer').value = record.trailer === '—' ? '' : (record.trailer || '');
-    $('supervisorDriver').value = record.driver === '—' ? '' : (record.driver || '');
-    $('supervisorCustomer').value = record.customer === '—' ? '' : (record.customer || '');
-    $('supervisorCustomerType').value = record.customerType === 'company' ? 'company' : 'customer';
-    $('supervisorShipment').value = record.shipment === '—' ? '' : (record.shipment || '');
-    $('supervisorGovernorate').value = record.governorate === '—' ? '' : (record.governorate || '');
-    $('supervisorMovementType').value = record.movementType || 'وارد';
+    renderConfiguredWeightForms(record);
     setSupervisorModalDateTime(record.createdAt || now());
     updateSupervisorNetPreview();
     $('supervisorFormMessage').textContent = 'عدّل البيانات المطلوبة ثم احفظ لإعادة إصدار البون وتحديث Excel.';
@@ -265,10 +539,11 @@
         return;
       }
     }
-    const plate = $('supervisorPlate').value.trim();
-    if (!plate) {
+    const enteredDetails = collectConfiguredWeightDetails('supervisorTicketDetailsFields');
+    const plate = String(enteredDetails.plate || '').trim();
+    if (isWeightFieldEnabled('plate') && !plate) {
       message.textContent = 'اكتب رقم السيارة أولًا.';
-      $('supervisorPlate').focus();
+      $('supervisorPlate')?.focus();
       return;
     }
     const dateValue = $('supervisorRecordDate').value;
@@ -293,17 +568,11 @@
       message.textContent = 'السجل المطلوب تعديله غير موجود. أغلق النافذة وحدّث السجلات.';
       return;
     }
+    const recordDetails = mergeConfiguredWeightDetails(enteredDetails, existingRecord);
     const record = {
       ...(existingRecord || {}),
+      ...recordDetails,
       id: existingRecord?.id || ticketNo(),
-      plate,
-      trailer: $('supervisorTrailer').value.trim() || '—',
-      driver: $('supervisorDriver').value.trim() || '—',
-      customer: $('supervisorCustomer').value.trim() || '—',
-      customerType: $('supervisorCustomerType').value || 'customer',
-      shipment: $('supervisorShipment').value.trim() || '—',
-      governorate: $('supervisorGovernorate').value || '—',
-      movementType: $('supervisorMovementType').value || 'وارد',
       firstWeight: acceptedFirstWeight,
       secondWeight: acceptedSecondWeight,
       netWeight: Math.round(Math.abs(acceptedFirstWeight - acceptedSecondWeight) * 100) / 100,
@@ -370,13 +639,10 @@
     $('firstWeightInput').value = '';
     $('secondWeightInput').value = '';
     $('formMessage').textContent = '';
-    $('plateInput').value = '';
-    $('trailerInput').value = '';
-    $('driverInput').value = '';
-    $('customerInput').value = '';
-    $('shipmentInput').value = '';
-    $('governorateInput').value = '';
-    $('movementTypeInput').value = 'وارد';
+    $('ticketDetailsFields').querySelectorAll('input,select').forEach(input => {
+      if (input.tagName === 'SELECT') input.selectedIndex = 0;
+      else input.value = '';
+    });
     updateCaptureUI();
     $('plateInput').focus();
   }
@@ -410,14 +676,17 @@
     window.setTimeout(printTicketOnly, 80);
   }
   function ticketMarkup(r) {
-    return '<div class="ticket-paper"><div class="ticket-location">مدينة السادات<br>المدفن الصحي</div>' +
-      '<div class="ticket-top-grid">' +
-      ticketField('اسم العميل',r.customer) + ticketField('اسم السائق',r.driver) + ticketField('نوع الحركة',r.movementType || '—') +
-      ticketField('رقم السيارة',r.plate) + ticketField('رقم المقطورة',r.trailer || '—') + ticketField('المحافظة',r.governorate || '—') +
-      '</div><div class="ticket-bottom-grid">' +
-      ticketField('اسم الشحنة',r.shipment || '—') + ticketField('تاريخ العملية',stamp(new Date(r.createdAt))) +
-      ticketField('الوزنة الأولى',fmt(r.firstWeight)+' كجم') + ticketField('الوزنة الثانية',fmt(r.secondWeight)+' كجم') +
-      '</div><div class="ticket-net"><small>صافي الحمولة</small><strong>' + fmt(r.netWeight) + ' كجم</strong></div></div>';
+    const fields = getTicketFields().map(field => {
+      if (field.kind === 'text') {
+        return '<div class="ticket-location">' + esc(String(field.label || '').replace(/\n/g, '<br>')) + '</div>';
+      }
+      const value = ticketValue(r, field.key);
+      if (field.key === 'netWeight') {
+        return '<div class="ticket-net"><small>' + esc(field.label || 'صافي الحمولة') + '</small><strong>' + esc(value) + '</strong></div>';
+      }
+      return ticketField(field.label || field.key, value);
+    }).join('');
+    return '<div class="ticket-paper"><div class="ticket-fields-grid">' + fields + '</div></div>';
   }
   function ticketField(label, value) { return '<div class="ticket-field"><small>'+esc(label)+'</small><strong>'+esc(String(value))+'</strong></div>'; }
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -931,13 +1200,15 @@
   function switchView(name) {
     // Operator accounts are intentionally limited to the single operating screen.
     if (activeUser?.role === 'operator' && name !== 'dashboard') name = 'dashboard';
+    if (name === 'layout-settings' && activeUser?.role !== 'supervisor') name = activeUser?.role === 'operator' ? 'dashboard' : 'reports';
     document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));
     document.querySelectorAll('.nav-link').forEach(v=>v.classList.toggle('active',v.dataset.view===name));
-    const titles={dashboard:'لوحة التشغيل',weighings:'سجل عمليات الوزن',vehicles:'السيارات والعملاء',reports:'التقارير والإحصائيات','user-management':'إدارة المستخدمين',customers:'العملاء والشركات',devices:'الأجهزة والاتصال'};
+    const titles={dashboard:'لوحة التشغيل',weighings:'سجل عمليات الوزن',vehicles:'السيارات والعملاء',reports:'التقارير والإحصائيات','user-management':'إدارة المستخدمين',customers:'العملاء والشركات',devices:'الأجهزة والاتصال','layout-settings':'تعديل الوزن والبون'};
     $('pageTitle').textContent=titles[name]||'لوحة التشغيل';
     $('sidebar').classList.remove('open');
     if(name==='weighings')renderRecords();
     if(name==='devices')refreshDeviceExplorerPorts(false);
+    if(name==='layout-settings')renderLayoutEditors();
   }
   function parseSerialWeight(line) {
     const text = String(line || '').replace(/\u0000/g, '').trim();
@@ -1697,6 +1968,48 @@
     showToast('تم تجهيز ملف CSV');
   }
 
+  renderConfiguredWeightForms();
+  renderLayoutEditors();
+  document.querySelectorAll('[data-layout-tab]').forEach(button => {
+    button.addEventListener('click', () => showLayoutTab(button.dataset.layoutTab));
+  });
+  $('addWeightFieldButton').addEventListener('click', addWeightField);
+  $('addTicketFieldButton').addEventListener('click', addTicketField);
+  $('addTicketStaticTextButton').addEventListener('click', addTicketStaticText);
+  $('restoreLayoutDefaults').addEventListener('click', () => {
+    if (!confirm('استعادة خانات الوزن والبون الافتراضية؟ سيتم استبدال إعدادات العرض الحالية فقط ولن تُحذف سجلات الوزن.')) return;
+    settings.weightFields = JSON.parse(JSON.stringify(DEFAULT_WEIGHT_FIELDS));
+    settings.ticketFields = JSON.parse(JSON.stringify(DEFAULT_TICKET_FIELDS));
+    persistLayoutSettings('تمت استعادة إعدادات الوزن والبون الافتراضية');
+  });
+  $('weightFieldEditor').addEventListener('click', handleLayoutEditorClick);
+  $('ticketFieldEditor').addEventListener('click', handleLayoutEditorClick);
+  document.addEventListener('change', event => {
+    const weightLabel = event.target.closest('[data-weight-label]');
+    if (weightLabel) {
+      const field = getWeightFields().find(item => item.id === weightLabel.dataset.weightLabel);
+      if (field) field.label = weightLabel.value.trim() || field.label;
+      persistLayoutSettings('تم حفظ اسم خانة الوزن');
+      return;
+    }
+    const weightEnabled = event.target.closest('[data-weight-enabled]');
+    if (weightEnabled) {
+      const field = getWeightFields().find(item => item.id === weightEnabled.dataset.weightEnabled);
+      if (field) field.enabled = weightEnabled.checked;
+      persistLayoutSettings('تم تحديث ظهور خانة الوزن');
+      return;
+    }
+    const ticketLabel = event.target.closest('[data-ticket-label]');
+    if (ticketLabel) {
+      const field = getTicketFields().find(item => item.id === ticketLabel.dataset.ticketLabel);
+      if (field) field.label = ticketLabel.value.trim() || field.label;
+      persistLayoutSettings('تم حفظ اسم خانة البون');
+      showLayoutTab('ticket');
+      return;
+    }
+  });
+  $('newWeightFieldName').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addWeightField(); } });
+  $('newTicketStaticText').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addTicketStaticText(); } });
   document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
   document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.go)));
   $('mobileMenu').addEventListener('click',()=>$('sidebar').classList.toggle('open'));
@@ -2321,7 +2634,7 @@
     const isSupervisor = activeUser?.role === 'supervisor';
     const isOperator = activeUser?.role === 'operator';
     document.documentElement.classList.toggle('operator-dashboard-only', isOperator);
-    const supervisorViews = ['reports', 'user-management', 'customers'];
+    const supervisorViews = ['reports', 'user-management', 'customers', 'layout-settings'];
     document.querySelectorAll('.nav-link').forEach(button => {
       button.hidden = isSupervisor
         ? !supervisorViews.includes(button.dataset.view)
@@ -2348,7 +2661,11 @@
     $('logoutButton').hidden = false;
     $('operatorLogoutButton').hidden = !isOperator;
     switchView(isSupervisor ? 'reports' : 'dashboard');
-    if (isSupervisor) populateSupervisorUsers();
+    renderConfiguredWeightForms();
+    if (isSupervisor) {
+      populateSupervisorUsers();
+      renderLayoutEditors();
+    }
   }
 
   async function enterAuthenticatedApp(user) {
