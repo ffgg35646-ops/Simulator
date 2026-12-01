@@ -575,7 +575,6 @@
     setSupervisorModalDateTime(now());
     updateSupervisorNetPreview();
     $('supervisorFormMessage').textContent = '';
-    $('supervisorAddModal').classList.add('open');
     $('supervisorFirstWeight').focus();
   }
 
@@ -596,14 +595,17 @@
     setSupervisorModalDateTime(record.createdAt || now());
     updateSupervisorNetPreview();
     $('supervisorFormMessage').textContent = 'عدّل البيانات المطلوبة ثم احفظ لإعادة إصدار البون وتحديث Excel.';
-    $('supervisorAddModal').classList.add('open');
     $('supervisorFirstWeight').focus();
   }
 
   function closeSupervisorAddModal() {
-    $('supervisorAddModal').classList.remove('open');
     editingSupervisorRecordId = null;
-    $('supervisorAddTitle').textContent = 'إضافة عملية وزن';
+    $('supervisorAddForm').reset();
+    renderConfiguredWeightForms();
+    setSupervisorModalDateTime(now());
+    updateSupervisorNetPreview();
+    $('supervisorFormMessage').textContent = '';
+    $('supervisorAddTitle').textContent = 'تسجيل عملية وزن';
     $('supervisorSaveRecord').textContent = 'حفظ وإصدار البون';
   }
 
@@ -2203,11 +2205,7 @@
     event.preventDefault();
     captureSupervisorRecord();
   });
-  $('closeSupervisorAdd').addEventListener('click', closeSupervisorAddModal);
   $('cancelSupervisorAdd').addEventListener('click', closeSupervisorAddModal);
-  $('supervisorAddModal').addEventListener('click', event => {
-    if (event.target === $('supervisorAddModal')) closeSupervisorAddModal();
-  });
   $('recordSearch').addEventListener('input',renderRecords);
   $('customersDirectorySearch').addEventListener('input', renderCustomerDirectory);
   $('directoryTypeFilter').addEventListener('change', renderCustomerDirectory);
@@ -2792,7 +2790,8 @@
     const isSupervisor = activeUser?.role === 'supervisor';
     const isOperator = activeUser?.role === 'operator';
     document.documentElement.classList.toggle('operator-dashboard-only', isOperator);
-    const supervisorViews = ['reports', 'user-management', 'customers', 'layout-settings'];
+    document.documentElement.classList.toggle('supervisor-dashboard-only', isSupervisor);
+    const supervisorViews = ['dashboard', 'reports', 'user-management', 'customers', 'layout-settings'];
     document.querySelectorAll('.nav-link').forEach(button => {
       button.hidden = isSupervisor
         ? !supervisorViews.includes(button.dataset.view)
@@ -2804,7 +2803,7 @@
         : (isOperator && view.id !== 'view-dashboard');
     });
     $('supervisorReportControls').hidden = !isSupervisor;
-    $('supervisorAddRecord').hidden = !isSupervisor;
+    $('supervisorAddRecord').hidden = true;
     $('supervisorAddUser').hidden = !isSupervisor;
     $('accountSettingsButton').hidden = !isSupervisor;
     $('operatorAccountSettingsButton').hidden = !isOperator;
@@ -2818,7 +2817,7 @@
     $('sessionUserName').hidden = false;
     $('logoutButton').hidden = false;
     $('operatorLogoutButton').hidden = !isOperator;
-    switchView(isSupervisor ? 'reports' : 'dashboard');
+    switchView('dashboard');
     renderConfiguredWeightForms();
     if (isSupervisor) {
       populateSupervisorUsers();
