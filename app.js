@@ -177,6 +177,10 @@
   function isWeightFieldEnabled(fieldId) {
     return getWeightFields().some(field => field.id === fieldId && field.enabled !== false);
   }
+  function isWeightFieldVisibleByKey(key) {
+    const field = getWeightFields().find(item => item.key === key);
+    return !field || field.enabled !== false;
+  }
   function availableTicketFieldOptions() {
     const options = [
       { key: 'firstWeight', label: getWeightFields().find(field => field.id === 'firstWeight')?.label || 'الوزنة الأولى' },
@@ -698,6 +702,7 @@
   }
   function ticketMarkup(r) {
     const fields = getTicketFields().map(field => {
+      if (field.kind !== 'text' && !isWeightFieldVisibleByKey(field.key)) return '';
       if (field.kind === 'text') {
         return '<div class="ticket-location">' + esc(String(field.label || '')).replace(/\n/g, '<br>') + '</div>';
       }
