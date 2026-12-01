@@ -644,7 +644,7 @@
       else input.value = '';
     });
     updateCaptureUI();
-    $('plateInput').focus();
+    $('ticketDetailsFields').querySelector('input,select')?.focus();
   }
   function printTicketOnly() {
     const body = document.body;
@@ -678,7 +678,7 @@
   function ticketMarkup(r) {
     const fields = getTicketFields().map(field => {
       if (field.kind === 'text') {
-        return '<div class="ticket-location">' + esc(String(field.label || '').replace(/\n/g, '<br>')) + '</div>';
+        return '<div class="ticket-location">' + esc(String(field.label || '')).replace(/\n/g, '<br>') + '</div>';
       }
       const value = ticketValue(r, field.key);
       if (field.key === 'netWeight') {
