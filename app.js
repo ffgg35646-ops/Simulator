@@ -123,7 +123,10 @@
         (type === 'number' ? ' step="any"' : '') +
         ' placeholder="' + esc(field.placeholder || field.label || '') + '" value="' + esc(value) + '" />';
     }
-    return '<label>' + esc(field.label) + control + '</label>';
+    const labelClass = field.id === 'movementType' ? 'movement-type-field' :
+      field.id === 'plate' ? 'vehicle-number-field' :
+      field.id === 'trailer' ? 'trailer-number-field' : '';
+    return '<label' + (labelClass ? ' class="' + labelClass + '"' : '') + '>' + esc(field.label) + control + '</label>';
   }
   function renderConfiguredWeightForms(supervisorRecord = null) {
     const fields = getWeightFields().filter(field => field.enabled !== false && !field.system);
