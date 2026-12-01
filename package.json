@@ -45,7 +45,11 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "artifactName": "Weighbridge-Simulator-${version}-${arch}-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "Weighbridge-Simulator-${version}-${arch}-Portable.${ext}"
     }
   }
 }
