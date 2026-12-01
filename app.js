@@ -779,10 +779,10 @@
   }
   function normalizeTicketText(value) {
     return String(value ?? '')
-      .replace(/[\\u064B-\\u065F\\u0670]/g, '')
+      .replace(/[\u064B-\u065F\u0670]/g, '')
       .replace(/[أإآ]/g, 'ا')
       .replace(/ى/g, 'ي')
-      .replace(/\\s+/g, ' ')
+      .replace(/\s+/g, ' ')
       .trim();
   }
   function isCityTicketField(field) {
@@ -799,7 +799,7 @@
       if (field.kind === 'text') {
         const staticText = String(field.label || '');
         if (normalizeTicketText(staticText) === 'مدينه السادات') return '';
-        return '<div class="ticket-location">' + esc(staticText).replace(/\\n/g, '<br>') + '</div>';
+        return '<div class="ticket-location">' + esc(staticText.split(String.fromCharCode(10)).join('<br>')) + '</div>';
       }
       const value = ticketValue(r, field.key);
       if (normalizeTicketText(value) === 'مدينه السادات') return '';
