@@ -265,40 +265,38 @@
       host.innerHTML = '<div class="layout-empty-state">لا توجد خانات في نموذج الوزن. أضف خانة جديدة من الأسفل.</div>';
       return;
     }
-    host.innerHTML = fields.map((field, index) =>
-      '<div class="layout-editor-row">' +
-        '<span class="layout-order">' + (index + 1) + '</span>' +
+    host.innerHTML = '<div class="layout-editor-grid">' + fields.map((field, index) =>
+      '<div class="layout-editor-card">' +
+        '<div class="layout-editor-card-top"><span class="layout-order">' + (index + 1) + '</span>' +
+          '<label class="layout-position">رقم الترتيب<input type="number" min="' + (field.system ? 1 : 3) + '" max="' + fields.length + '" step="1" value="' + (index + 1) + '" data-weight-position="' + esc(field.id) + '"' + (field.system ? ' disabled title="ترتيب ثابت"' : '') + ' /></label>' +
+        '</div>' +
         '<div class="layout-editor-main"><strong>' + esc(field.system ? 'حقل أساسي — مطلوب لحساب الوزن' : field.builtin ? 'حقل أساسي' : 'حقل مضاف') + '</strong>' +
           '<input type="text" maxlength="60" value="' + esc(field.label) + '" data-weight-label="' + esc(field.id) + '" aria-label="اسم الحقل" /></div>' +
-        (field.system
-          ? '<span class="layout-protected-tag">ثابت</span>'
-          : '<label class="layout-enabled"><input type="checkbox" data-weight-enabled="' + esc(field.id) + '"' + (field.enabled !== false ? ' checked' : '') + ' /> ظاهر</label>') +
-        '<div class="layout-row-actions">' +
-          '<button type="button" class="btn btn-outline" data-weight-move="up" data-field-id="' + esc(field.id) + '" aria-label="تحريك لأعلى"' + (field.system || index === 0 ? ' disabled' : '') + '>↑</button>' +
-          '<button type="button" class="btn btn-outline" data-weight-move="down" data-field-id="' + esc(field.id) + '" aria-label="تحريك لأسفل"' + (field.system || index === fields.length - 1 ? ' disabled' : '') + '>↓</button>' +
+        '<div class="layout-editor-card-bottom">' +
+          (field.system ? '<span class="layout-protected-tag">ترتيب ثابت</span>' : '<label class="layout-enabled"><input type="checkbox" data-weight-enabled="' + esc(field.id) + '"' + (field.enabled !== false ? ' checked' : '') + ' /> ظاهر</label>') +
           '<button type="button" class="btn btn-danger-ghost" data-weight-delete="' + esc(field.id) + '"' + (field.system ? ' disabled' : '') + '>حذف</button>' +
         '</div>' +
       '</div>'
-    ).join('');
+    ).join('') + '</div>';
   }
   function renderTicketFieldEditor() {
     const host = $('ticketFieldEditor');
     if (!host) return;
     const fields = getTicketFields();
-    host.innerHTML = fields.length ? fields.map((field, index) => {
+    host.innerHTML = fields.length ? '<div class="layout-editor-grid">' + fields.map((field, index) => {
       const isText = field.kind === 'text';
-      return '<div class="layout-editor-row">' +
-        '<span class="layout-order">' + (index + 1) + '</span>' +
+      return '<div class="layout-editor-card">' +
+        '<div class="layout-editor-card-top"><span class="layout-order">' + (index + 1) + '</span>' +
+          '<label class="layout-position">رقم الترتيب<input type="number" min="1" max="' + fields.length + '" step="1" value="' + (index + 1) + '" data-ticket-position="' + esc(field.id) + '" /></label>' +
+        '</div>' +
         '<div class="layout-editor-main"><strong>' + (isText ? 'نص ثابت في البون' : 'حقل من بيانات الوزن') + '</strong>' +
           '<input type="text" maxlength="100" value="' + esc(field.label || '') + '" data-ticket-label="' + esc(field.id) + '" aria-label="اسم أو عنوان الحقل" />' +
         '</div>' +
-        '<div class="layout-row-actions">' +
-          '<button type="button" class="btn btn-outline" data-ticket-move="up" data-field-id="' + esc(field.id) + '" aria-label="تحريك لأعلى"' + (index === 0 ? ' disabled' : '') + '>↑</button>' +
-          '<button type="button" class="btn btn-outline" data-ticket-move="down" data-field-id="' + esc(field.id) + '" aria-label="تحريك لأسفل"' + (index === fields.length - 1 ? ' disabled' : '') + '>↓</button>' +
+        '<div class="layout-editor-card-bottom"><span class="layout-card-hint">' + (isText ? 'نص مخصص' : 'مرتبط ببيانات الوزن') + '</span>' +
           '<button type="button" class="btn btn-danger-ghost" data-ticket-delete="' + esc(field.id) + '">حذف</button>' +
         '</div>' +
       '</div>';
-    }).join('') : '<div class="layout-empty-state">البون فارغ. أضف حقولًا من بيانات الوزن أو أضف نصًا ثابتًا.</div>';
+    }).join('') + '</div>' : '<div class="layout-empty-state">البون فارغ. أضف حقولًا من بيانات الوزن أو أضف نصًا ثابتًا.</div>';
     const select = $('ticketAddFieldSelect');
     if (select) {
       const alreadyAdded = new Set(fields.filter(field => field.kind !== 'text').map(field => field.key));
@@ -342,12 +340,15 @@
     [items[index], items[next]] = [items[next], items[index]];
     return true;
   }
-  function moveWeightEditorItem(id, direction) {
-    const fields = getWeightFields();
-    const index = fields.findIndex(field => field.id === id);
-    const next = index + (direction === 'up' ? -1 : 1);
-    if (index < 2 || next < 2 || next >= fields.length) return false;
-    [fields[index], fields[next]] = [fields[next], fields[index]];
+  function moveItemToPosition(items, id, requestedPosition, minimumPosition = 1) {
+    const index = items.findIndex(item => item.id === id);
+    if (index < 0) return false;
+    const maxPosition = items.length;
+    const position = Math.max(minimumPosition, Math.min(maxPosition, Math.round(Number(requestedPosition) || index + 1)));
+    const target = position - 1;
+    if (target === index) return false;
+    const [item] = items.splice(index, 1);
+    items.splice(target, 0, item);
     return true;
   }
   function showLayoutTab(tab) {
@@ -411,12 +412,6 @@
       }
       return;
     }
-    const weightMove = event.target.closest('[data-weight-move]');
-    if (weightMove) {
-      moveWeightEditorItem(weightMove.dataset.fieldId, weightMove.dataset.weightMove);
-      persistLayoutSettings('تم تحديث ترتيب خانات الوزن');
-      return;
-    }
     const weightDelete = event.target.closest('[data-weight-delete]');
     if (weightDelete) {
       const target = getWeightFields().find(field => field.id === weightDelete.dataset.weightDelete);
@@ -427,13 +422,6 @@
         ticketField.kind === 'text' || ticketField.key !== target.key
       );
       persistLayoutSettings('تم حذف الخانة من الوزن والبون معًا');
-      return;
-    }
-    const ticketMove = event.target.closest('[data-ticket-move]');
-    if (ticketMove) {
-      moveEditorItem(getTicketFields(), ticketMove.dataset.fieldId, ticketMove.dataset.ticketMove);
-      persistLayoutSettings('تم تحديث ترتيب خانات البون');
-      showLayoutTab('ticket');
       return;
     }
     const ticketDelete = event.target.closest('[data-ticket-delete]');
@@ -2125,6 +2113,19 @@
   $('ticketFieldEditor').addEventListener('click', handleLayoutEditorClick);
   $('ticketHeaderEditor').addEventListener('click', handleLayoutEditorClick);
   document.addEventListener('change', event => {
+    const weightPosition = event.target.closest('[data-weight-position]');
+    if (weightPosition) {
+      moveItemToPosition(getWeightFields(), weightPosition.dataset.weightPosition, weightPosition.value, 3);
+      persistLayoutSettings('تم تحديث ترتيب خانات الوزن');
+      return;
+    }
+    const ticketPosition = event.target.closest('[data-ticket-position]');
+    if (ticketPosition) {
+      moveItemToPosition(getTicketFields(), ticketPosition.dataset.ticketPosition, ticketPosition.value, 1);
+      persistLayoutSettings('تم تحديث ترتيب خانات البون');
+      showLayoutTab('ticket');
+      return;
+    }
     const weightLabel = event.target.closest('[data-weight-label]');
     if (weightLabel) {
       const field = getWeightFields().find(item => item.id === weightLabel.dataset.weightLabel);
