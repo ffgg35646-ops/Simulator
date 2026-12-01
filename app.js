@@ -580,6 +580,7 @@
 
   function openSupervisorEditModal(recordId) {
     if (activeUser?.role !== 'supervisor') return;
+    switchView('dashboard');
     const record = records.find(item => String(item.id) === String(recordId));
     if (!record) {
       showToast('السجل المطلوب غير موجود.');
@@ -2820,6 +2821,8 @@
     switchView('dashboard');
     renderConfiguredWeightForms();
     if (isSupervisor) {
+      setSupervisorModalDateTime(now());
+      updateSupervisorNetPreview();
       populateSupervisorUsers();
       renderLayoutEditors();
     }
