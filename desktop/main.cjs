@@ -435,11 +435,11 @@ function registerAuthHandlers() {
   ipcMain.handle('tickets:add-supervisor-record', (_event, input = {}) => {
     if (!authSession || authSession.role !== 'supervisor') throw new Error('إضافة العمليات اليدوية متاحة للمشرف فقط.');
     const id = String(input.id || '').trim();
-    const plate = String(input.plate || '').trim();
+    const plate = String(input.plate || '—').trim() || '—';
     const createdAt = String(input.createdAt || '');
     const firstWeight = Number(input.firstWeight);
     const secondWeight = Number(input.secondWeight);
-    if (!id || !plate) throw new Error('بيانات التذكرة غير مكتملة.');
+    if (!id) throw new Error('رقم التذكرة غير موجود.');
     if (!Number.isFinite(Date.parse(createdAt))) throw new Error('تاريخ ووقت العملية غير صحيحين.');
     if (![firstWeight, secondWeight].every(value => Number.isFinite(value) && value >= 0 && value <= 500000)) {
       throw new Error('قيم الوزن يجب أن تكون من 0 إلى 500,000 كجم.');
@@ -485,11 +485,11 @@ function registerAuthHandlers() {
   ipcMain.handle('tickets:update-supervisor-record', (_event, recordId, input = {}) => {
     if (!authSession || authSession.role !== 'supervisor') throw new Error('تعديل السجلات متاح للمشرف فقط.');
     const id = String(recordId || '').trim();
-    const plate = String(input.plate || '').trim();
+    const plate = String(input.plate || '—').trim() || '—';
     const createdAt = String(input.createdAt || '');
     const firstWeight = Number(input.firstWeight);
     const secondWeight = Number(input.secondWeight);
-    if (!id || !plate) throw new Error('رقم السجل ورقم السيارة مطلوبان.');
+    if (!id) throw new Error('رقم السجل غير موجود.');
     if (!Number.isFinite(Date.parse(createdAt))) throw new Error('تاريخ ووقت العملية غير صحيحين.');
     if (![firstWeight, secondWeight].every(value => Number.isFinite(value) && value >= 0 && value <= 500000)) {
       throw new Error('قيم الوزن يجب أن تكون من 0 إلى 500,000 كجم.');
@@ -504,7 +504,7 @@ function registerAuthHandlers() {
     const secondChanged = Number(existing.secondWeight) !== acceptedSecondWeight;
     const updatedRecord = {
       ...existing,
-      plate: plate.slice(0, 80),
+      plate: plate.slice(0, 80) || '—',
       trailer: String(input.trailer || '—').trim().slice(0, 80) || '—',
       driver: String(input.driver || '—').trim().slice(0, 120) || '—',
       customer: String(input.customer || '—').trim().slice(0, 120) || '—',
@@ -512,6 +512,10 @@ function registerAuthHandlers() {
       shipment: String(input.shipment || '—').trim().slice(0, 160) || '—',
       governorate: String(input.governorate || '—').trim().slice(0, 80) || '—',
       movementType: ['وارد', 'صادر'].includes(String(input.movementType || '')) ? String(input.movementType) : existing.movementType || 'وارد',
+      customFields: {
+        ...(existing.customFields && typeof existing.customFields === 'object' ? existing.customFields : {}),
+        ...(input.customFields && typeof input.customFields === 'object' && !Array.isArray(input.customFields) ? input.customFields : {})
+      },
       firstWeight: acceptedFirstWeight,
       secondWeight: acceptedSecondWeight,
       firstOriginalWeight: firstChanged
