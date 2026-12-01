@@ -23,7 +23,7 @@
     { id: 'trailer', key: 'trailer', label: 'رقم المقطورة', placeholder: 'رقم المقطورة', type: 'text', enabled: true, builtin: true }
   ];
   const DEFAULT_TICKET_HEADER_COLUMNS = {
-    right: ['محافظة الغربية', 'المدفن الصحي', ''],
+    right: ['محافظة الغربية', 'مدينة السادات', 'المدفن الصحي'],
     center: ['', '', ''],
     left: ['', '', '']
   };
@@ -108,13 +108,20 @@
       const values = Array.isArray(columns[key]) ? columns[key] : [];
       columns[key] = Array.from({ length: 3 }, (_, index) => String(values[index] ?? '').slice(0, 100));
     });
-    // One-time migration: remove the old "مدينة السادات" heading from previously saved tickets.
-    if (Number(settings.ticketHeaderLayoutVersion || 0) < 2) {
-      ['right', 'center', 'left'].forEach(key => {
-        const withoutCity = columns[key].filter(value => String(value || '').trim() !== 'مدينة السادات');
-        columns[key] = Array.from({ length: 3 }, (_, index) => withoutCity[index] ?? '');
-      });
-      settings.ticketHeaderLayoutVersion = 2;
+    // Migration v3: restore "مدينة السادات" to the upper heading after the previous mistaken removal.
+    if (Number(settings.ticketHeaderLayoutVersion || 0) < 3) {
+      const right = columns.right;
+      const hasCityInHeader = ['right', 'center', 'left'].some(key =>
+        columns[key].some(value => String(value || '').trim() === 'مدينة السادات')
+      );
+      const previousDefaultHeader =
+        right[0] === 'محافظة الغربية' &&
+        right[1] === 'المدفن الصحي' &&
+        !String(right[2] || '').trim();
+      if (!hasCityInHeader && previousDefaultHeader) {
+        columns.right = ['محافظة الغربية', 'مدينة السادات', 'المدفن الصحي'];
+      }
+      settings.ticketHeaderLayoutVersion = 3;
       writeJSON(SETTINGS_KEY, settings);
     }
     return columns;
@@ -770,13 +777,32 @@
     window.addEventListener('afterprint', () => $('ticketModal').classList.remove('open'), { once: true });
     window.setTimeout(printTicketOnly, 80);
   }
+  function normalizeTicketText(value) {
+    return String(value ?? '')
+      .replace(/[\\u064B-\\u065F\\u0670]/g, '')
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/\\s+/g, ' ')
+      .trim();
+  }
+  function isCityTicketField(field) {
+    const label = normalizeTicketText(field.label);
+    const key = normalizeTicketText(field.key);
+    return key === 'city' || key === 'cityname' ||
+      label === 'المدينة' || label === 'المدينه' ||
+      label === 'مدينة السادات' || label === 'مدينه السادات';
+  }
   function ticketMarkup(r) {
     const fields = getTicketFields().map(field => {
       if (field.kind !== 'text' && !isWeightFieldVisibleByKey(field.key)) return '';
+      if (isCityTicketField(field)) return '';
       if (field.kind === 'text') {
-        return '<div class="ticket-location">' + esc(String(field.label || '')).replace(/\n/g, '<br>') + '</div>';
+        const staticText = String(field.label || '');
+        if (normalizeTicketText(staticText) === 'مدينه السادات') return '';
+        return '<div class="ticket-location">' + esc(staticText).replace(/\\n/g, '<br>') + '</div>';
       }
       const value = ticketValue(r, field.key);
+      if (normalizeTicketText(value) === 'مدينه السادات') return '';
       if (value === '—' || value === '') return '';
       if (field.key === 'netWeight') {
         return '<div class="ticket-net"><small>' + esc(field.label || 'صافي الحمولة') + '</small><strong>' + esc(value) + '</strong></div>';
