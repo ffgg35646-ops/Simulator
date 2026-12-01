@@ -1379,7 +1379,7 @@ html.operator-dashboard-only .weight-mode-label select:focus {
 .ticket-header-column .ticket-location {
   min-height: 24px;
   padding: 3px 2px 5px;
-  border-bottom: 1px dashed #b8c5cb;
+  border-bottom: 1px solid #b8c5cb;
   font-size: 12px;
   line-height: 1.5;
 }
