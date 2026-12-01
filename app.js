@@ -23,7 +23,7 @@
     { id: 'trailer', key: 'trailer', label: 'رقم المقطورة', placeholder: 'رقم المقطورة', type: 'text', enabled: true, builtin: true }
   ];
   const DEFAULT_TICKET_HEADER_COLUMNS = {
-    right: ['محافظة الغربية', 'مدينة السادات', 'المدفن الصحي'],
+    right: ['محافظة الغربية', 'المدفن الصحي', ''],
     center: ['', '', ''],
     left: ['', '', '']
   };
@@ -108,6 +108,15 @@
       const values = Array.isArray(columns[key]) ? columns[key] : [];
       columns[key] = Array.from({ length: 3 }, (_, index) => String(values[index] ?? '').slice(0, 100));
     });
+    // One-time migration: remove the old "مدينة السادات" heading from previously saved tickets.
+    if (Number(settings.ticketHeaderLayoutVersion || 0) < 2) {
+      ['right', 'center', 'left'].forEach(key => {
+        const withoutCity = columns[key].filter(value => String(value || '').trim() !== 'مدينة السادات');
+        columns[key] = Array.from({ length: 3 }, (_, index) => withoutCity[index] ?? '');
+      });
+      settings.ticketHeaderLayoutVersion = 2;
+      writeJSON(SETTINGS_KEY, settings);
+    }
     return columns;
   }
   function getTicketFields() {
