@@ -238,11 +238,7 @@
     const host = $('ticketFieldEditor');
     if (!host) return;
     const fields = getTicketFields();
-    if (!fields.length) {
-      host.innerHTML = '<div class="layout-empty-state">البون فارغ. أضف حقولًا من نموذج الوزن.</div>';
-      return;
-    }
-    host.innerHTML = fields.map((field, index) => {
+    host.innerHTML = fields.length ? fields.map((field, index) => {
       const isText = field.kind === 'text';
       return '<div class="layout-editor-row">' +
         '<span class="layout-order">' + (index + 1) + '</span>' +
@@ -255,7 +251,7 @@
           '<button type="button" class="btn btn-danger-ghost" data-ticket-delete="' + esc(field.id) + '">حذف</button>' +
         '</div>' +
       '</div>';
-    }).join('');
+    }).join('') : '<div class="layout-empty-state">البون فارغ. أضف حقولًا من بيانات الوزن أو أضف نصًا ثابتًا.</div>';
     const select = $('ticketAddFieldSelect');
     if (select) {
       const alreadyAdded = new Set(fields.filter(field => field.kind !== 'text').map(field => field.key));
