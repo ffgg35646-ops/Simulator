@@ -1392,3 +1392,64 @@ html.operator-dashboard-only .weight-mode-label select:focus {
 @media (max-width: 760px) {
   .layout-editor-grid { grid-template-columns:1fr; }
 }
+
+
+/* Optional date/time fields: keep the quick-fill icon inside the input without changing field dimensions. */
+.weight-field-with-action {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.weight-field-with-action > input {
+  width: 100%;
+  padding-left: 52px !important;
+}
+.weight-field-now-button {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #C6A04A;
+  border-radius: 8px;
+  background: #F5ECD7;
+  color: #10213F;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+}
+.weight-field-now-button:hover {
+  background: #EAD7A8;
+  border-color: #A97B20;
+}
+.weight-field-now-button:focus-visible {
+  outline: 3px solid #C6A04A66;
+  outline-offset: 2px;
+}
+#supervisorAddModal .weight-field-with-action > input {
+  padding-left: 52px !important;
+}
+
+/* Operator sees only a compact four-row activity preview below the weighing form.
+   The full history and reports remain on their existing reports/history screens. */
+html.operator-dashboard-only #view-dashboard .recent-panel {
+  display: block !important;
+  margin-top: 14px;
+}
+html.operator-dashboard-only #view-dashboard .recent-panel .text-button {
+  display: none !important;
+}
+html.operator-dashboard-only #view-dashboard .recent-panel .table-wrap {
+  overflow-x: auto;
+}
+html.operator-dashboard-only #view-dashboard .recent-panel table {
+  min-width: 760px;
+}

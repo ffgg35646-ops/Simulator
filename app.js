@@ -160,10 +160,15 @@
         '<option value="وارد"' + (value !== 'صادر' ? ' selected' : '') + '>وارد</option>' +
         '<option value="صادر"' + (value === 'صادر' ? ' selected' : '') + '>صادر</option></select>';
     } else {
-      const type = ['text', 'number', 'date'].includes(field.type) ? field.type : 'text';
-      control = '<input id="' + esc(id) + '" type="' + type + '" data-weight-field="' + esc(field.id) + '" data-weight-key="' + esc(field.key) + '"' +
+      const type = ['text', 'number', 'date', 'time'].includes(field.type) ? field.type : 'text';
+      const inputMarkup = '<input id="' + esc(id) + '" type="' + type + '" data-weight-field="' + esc(field.id) + '" data-weight-key="' + esc(field.key) + '"' +
         (type === 'number' ? ' step="any"' : '') +
         ' placeholder="' + esc(field.placeholder || field.label || '') + '" value="' + esc(value) + '" />';
+      control = type === 'date' || type === 'time'
+        ? '<div class="weight-field-with-action">' + inputMarkup +
+          '<button type="button" class="weight-field-now-button" data-fill-current="' + type + '" data-fill-target="' + esc(id) + '" aria-label="' + (type === 'date' ? 'استخدم تاريخ اليوم' : 'استخدم الوقت الحالي') + '" title="' + (type === 'date' ? 'تاريخ اليوم حسب الكمبيوتر' : 'الوقت الحالي حسب الكمبيوتر') + '">' +
+          (type === 'date' ? '▦' : '◷') + '</button></div>'
+        : inputMarkup;
     }
     const labelClass = field.id === 'movementType' ? 'movement-type-field' :
       field.id === 'plate' ? 'vehicle-number-field' :
@@ -246,7 +251,13 @@
     const value = Object.prototype.hasOwnProperty.call(record, key)
       ? record[key]
       : record.customFields?.[key];
-    return value === undefined || value === null || value === '' ? '—' : String(value);
+    if (value === undefined || value === null || value === '' || value === '—') return '—';
+    const weightField = getWeightFields().find(field => field.key === key);
+    if (weightField?.type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
+      const [year, month, day] = String(value).split('-').map(Number);
+      return new Date(year, month - 1, day).toLocaleDateString('ar-EG');
+    }
+    return String(value);
   }
   function persistLayoutSettings(message = 'تم حفظ إعدادات الوزن والبون') {
     settings.weightFields = getWeightFields();
@@ -367,10 +378,27 @@
       return;
     }
     const id = 'custom_' + Math.random().toString(36).slice(2, 9);
-    const type = $('newWeightFieldType').value === 'number' ? 'number' : $('newWeightFieldType').value === 'date' ? 'date' : 'text';
-    getWeightFields().push({ id, key: id, label, placeholder: label, type, enabled: true, builtin: false });
+    const selectedType = $('newWeightFieldType').value;
+    const type = ['text', 'number', 'date', 'time'].includes(selectedType) ? selectedType : 'text';
+    const newField = { id, key: id, label, placeholder: label, type, enabled: true, builtin: false };
+    getWeightFields().push(newField);
+
+    const ticketFields = getTicketFields();
+    if (!ticketFields.some(field => field.kind !== 'text' && field.key === id)) {
+      const customWeightKeys = new Set(getWeightFields()
+        .filter(field => !field.system && !field.builtin)
+        .map(field => field.key));
+      const netIndex = ticketFields.findIndex(field => field.kind !== 'text' && field.key === 'netWeight');
+      let insertAt = netIndex >= 0 ? netIndex + 1 : ticketFields.length;
+      while (insertAt < ticketFields.length) {
+        const nextField = ticketFields[insertAt];
+        if (nextField.kind !== 'text' && customWeightKeys.has(nextField.key)) insertAt += 1;
+        else break;
+      }
+      ticketFields.splice(insertAt, 0, { id: 'ticket_' + id, kind: 'field', key: id, label });
+    }
     $('newWeightFieldName').value = '';
-    persistLayoutSettings('تمت إضافة الخانة إلى نموذج الوزن');
+    persistLayoutSettings('تمت إضافة الخانة إلى الوزن والبون تلقائيًا');
   }
   function addTicketField() {
     const key = $('ticketAddFieldSelect').value;
@@ -540,17 +568,42 @@
     openTicket(record);
   }
 
-  function setSupervisorModalDateTime(value = now()) {
+  function localDateInputValue(value = now()) {
     const current = value instanceof Date ? value : new Date(value);
-    $('supervisorRecordDate').value = [
+    return [
       current.getFullYear(),
       String(current.getMonth() + 1).padStart(2, '0'),
       String(current.getDate()).padStart(2, '0')
     ].join('-');
-    $('supervisorRecordTime').value = [
+  }
+  function localTimeInputValue(value = now()) {
+    const current = value instanceof Date ? value : new Date(value);
+    return [
       String(current.getHours()).padStart(2, '0'),
       String(current.getMinutes()).padStart(2, '0')
     ].join(':');
+  }
+  function optionalOperationTimestamp(dateValue, timeValue) {
+    const current = now();
+    const datePart = dateValue || localDateInputValue(current);
+    const timePart = timeValue || localTimeInputValue(current);
+    const operationDate = new Date(datePart + 'T' + timePart + ':00');
+    return Number.isFinite(operationDate.getTime()) ? operationDate.toISOString() : null;
+  }
+  function setSupervisorModalDateTime(value = null) {
+    if (!value) {
+      $('supervisorRecordDate').value = '';
+      $('supervisorRecordTime').value = '';
+      return;
+    }
+    const current = value instanceof Date ? value : new Date(value);
+    if (!Number.isFinite(current.getTime())) {
+      $('supervisorRecordDate').value = '';
+      $('supervisorRecordTime').value = '';
+      return;
+    }
+    $('supervisorRecordDate').value = localDateInputValue(current);
+    $('supervisorRecordTime').value = localTimeInputValue(current);
   }
 
   function openSupervisorAddModal() {
@@ -560,7 +613,7 @@
     renderConfiguredWeightForms();
     $('supervisorAddTitle').textContent = 'إضافة عملية وزن';
     $('supervisorSaveRecord').textContent = 'حفظ وإصدار البون';
-    setSupervisorModalDateTime(now());
+    setSupervisorModalDateTime();
     updateSupervisorNetPreview();
     $('supervisorFormMessage').textContent = '';
     $('supervisorFirstWeight').focus();
@@ -591,7 +644,7 @@
     editingSupervisorRecordId = null;
     $('supervisorAddForm').reset();
     renderConfiguredWeightForms();
-    setSupervisorModalDateTime(now());
+    setSupervisorModalDateTime();
     updateSupervisorNetPreview();
     $('supervisorFormMessage').textContent = '';
     $('supervisorAddTitle').textContent = 'تسجيل عملية وزن';
@@ -641,16 +694,11 @@
     }
     const dateValue = $('supervisorRecordDate').value;
     const timeValue = $('supervisorRecordTime').value;
-    if (!dateValue || !timeValue) {
-      message.textContent = 'حدد تاريخ ووقت العملية.';
+    const timestamp = optionalOperationTimestamp(dateValue, timeValue);
+    if (!timestamp) {
+      message.textContent = 'راجع التاريخ أو الوقت المدخل.';
       return;
     }
-    const operationDate = new Date(dateValue + 'T' + timeValue + ':00');
-    if (!Number.isFinite(operationDate.getTime())) {
-      message.textContent = 'تاريخ أو وقت العملية غير صحيح.';
-      return;
-    }
-    const timestamp = operationDate.toISOString();
     const acceptedFirstWeight = Math.round(firstWeight * 100) / 100;
     const acceptedSecondWeight = Math.round(secondWeight * 100) / 100;
     const isEditing = Boolean(editingSupervisorRecordId);
@@ -1211,7 +1259,7 @@
     $('lastWeighing').textContent = records.length ? stamp(new Date(records[0].createdAt)) : '—';
     updateConnectionCard();
     $('sidebarDeviceStatus').textContent = serialPort ? (serialPort.auto ? 'تم التعرف على الميزان تلقائيًا' : 'الميزان متصل') : 'بانتظار توصيل الميزان';
-    $('recentTable').innerHTML = records.length ? records.slice(0,5).map(r=>rowMarkup(r)).join('') : '<tr class="empty-row"><td colspan="9">لا توجد عمليات مسجلة حتى الآن</td></tr>';
+    $('recentTable').innerHTML = records.length ? records.slice(0,4).map(r=>rowMarkup(r)).join('') : '<tr class="empty-row"><td colspan="9">لا توجد عمليات مسجلة حتى الآن</td></tr>';
     renderRecords();
     renderVehicles();
     renderReports();
@@ -2112,6 +2160,18 @@
   $('weightFieldEditor').addEventListener('click', handleLayoutEditorClick);
   $('ticketFieldEditor').addEventListener('click', handleLayoutEditorClick);
   $('ticketHeaderEditor').addEventListener('click', handleLayoutEditorClick);
+  document.addEventListener('click', event => {
+    const fillButton = event.target.closest('[data-fill-current]');
+    if (!fillButton) return;
+    const target = $(fillButton.dataset.fillTarget);
+    if (!target) return;
+    const current = now();
+    target.value = fillButton.dataset.fillCurrent === 'date'
+      ? localDateInputValue(current)
+      : localTimeInputValue(current);
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   document.addEventListener('change', event => {
     const weightPosition = event.target.closest('[data-weight-position]');
     if (weightPosition) {
@@ -2822,7 +2882,7 @@
     switchView('dashboard');
     renderConfiguredWeightForms();
     if (isSupervisor) {
-      setSupervisorModalDateTime(now());
+      setSupervisorModalDateTime();
       updateSupervisorNetPreview();
       populateSupervisorUsers();
       renderLayoutEditors();
