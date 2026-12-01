@@ -1286,3 +1286,90 @@ html.operator-dashboard-only .weight-mode-label select:focus {
 }
 
 .layout-protected-tag { color:#d6b77d; border:1px solid #725f3b; background:#30291b; border-radius:7px; padding:6px 9px; font-size:9px; white-space:nowrap; }
+
+
+/* Editable three-column ticket heading */
+.ticket-header-editor {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 22px;
+}
+.ticket-header-editor-column {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #263b47;
+  border-radius: 10px;
+  background: #101d26;
+}
+.ticket-header-editor-column h4 {
+  margin: 0 0 10px;
+  color: #6cd8cc;
+  font-size: 11px;
+}
+.ticket-header-editor-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+.ticket-header-editor-row > span {
+  color: #8fa5af;
+  font-size: 10px;
+  text-align: center;
+}
+.ticket-header-editor-row input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 6px 8px;
+  border: 1px solid #2a3e49;
+  border-radius: 7px;
+  outline: none;
+  background: #0b171e;
+  color: #eff7f8;
+  font: inherit;
+  font-size: 10px;
+}
+.ticket-header-editor-row input:focus {
+  border-color: #29b9ae;
+  box-shadow: 0 0 0 3px #20c6b715;
+}
+.ticket-header-editor-row .btn {
+  min-width: 44px;
+  padding: 6px 7px;
+  font-size: 9px;
+}
+.ticket-content-heading {
+  margin-top: 22px;
+}
+.ticket-header-grid {
+  display: grid;
+  direction: rtl;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+  margin-bottom: 14px;
+}
+.ticket-header-column {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.ticket-header-column[data-align="right"] .ticket-location { text-align: right; }
+.ticket-header-column[data-align="center"] .ticket-location { text-align: center; }
+.ticket-header-column[data-align="left"] .ticket-location { text-align: left; }
+.ticket-header-column .ticket-location {
+  min-height: 24px;
+  padding: 3px 2px 5px;
+  border-bottom: 1px dashed #b8c5cb;
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media(max-width:760px) {
+  .ticket-header-editor { grid-template-columns: 1fr; }
+  .ticket-header-grid { gap: 6px; }
+  .ticket-header-column .ticket-location { font-size: 10px; overflow-wrap: anywhere; }
+}
