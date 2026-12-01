@@ -235,7 +235,6 @@
       { key: 'netWeight', label: 'صافي الحمولة' },
       { key: 'createdAt', label: 'تاريخ ووقت العملية' },
       { key: 'id', label: 'رقم التذكرة' },
-      { key: 'createdByUserName', label: 'اسم المستخدم' },
       { key: 'source', label: 'مصدر الوزن' }
     ];
     getWeightFields().filter(field => field.enabled !== false).forEach(field => {
@@ -283,6 +282,16 @@
     const changed = remainingFields.some((field, index) => field !== ticketFields[index]);
     if (changed) settings.ticketFields = remainingFields;
     return changed;
+  }
+
+  function removeOperatorNameFromTicket() {
+    const ticketFields = getTicketFields();
+    const remainingFields = ticketFields.filter(field =>
+      field.kind === 'text' || field.key !== 'createdByUserName'
+    );
+    if (remainingFields.length === ticketFields.length) return false;
+    settings.ticketFields = remainingFields;
+    return true;
   }
 
   function persistLayoutSettings(message = 'تم حفظ إعدادات الوزن والبون') {
@@ -857,6 +866,7 @@
   }
   function ticketMarkup(r) {
     const fields = getTicketFields().map(field => {
+      if (field.kind !== 'text' && field.key === 'createdByUserName') return '';
       if (field.kind !== 'text' && !isWeightFieldVisibleByKey(field.key)) return '';
       if (isCityTicketField(field)) return '';
       if (field.kind === 'text') {
@@ -2165,9 +2175,13 @@
     showToast('تم تجهيز ملف CSV');
   }
 
+  // Keep operator account names out of printed tickets and remove any saved username field.
+  const removedOperatorNameField = removeOperatorNameFromTicket();
+
   // One-time local settings migration: move custom ticket fields that an earlier
   // build placed after net weight to the correct position before net weight.
-  if (moveCustomTicketFieldsBeforeNet()) writeJSON(SETTINGS_KEY, settings);
+  const reorderedCustomTicketFields = moveCustomTicketFieldsBeforeNet();
+  if (removedOperatorNameField || reorderedCustomTicketFields) writeJSON(SETTINGS_KEY, settings);
 
   renderConfiguredWeightForms();
   renderLayoutEditors();
