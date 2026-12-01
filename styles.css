@@ -1252,6 +1252,14 @@ html.operator-dashboard-only .weight-mode-label select:focus {
 .layout-tab.active { color:#63ded1; border-color:#248d83; background:#123b3c; }
 .layout-manager-panel { padding:18px; margin-bottom:14px; }
 .layout-editor-list { display:grid; gap:8px; margin-top:14px; }
+.layout-editor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:14px; }
+.layout-editor-card { display:grid; gap:10px; min-width:0; padding:12px; border:1px solid #263b47; border-radius:11px; background:#101d26; }
+.layout-editor-card-top,.layout-editor-card-bottom { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.layout-position { display:flex; align-items:center; gap:8px; color:#9db0b8; font-size:10px; white-space:nowrap; }
+.layout-position input { width:62px; height:34px; padding:5px 7px; text-align:center; direction:ltr; color:#eff7f8; background:#0b171e; border:1px solid #2a3e49; border-radius:7px; font:inherit; font-size:12px; }
+.layout-position input:focus { outline:none; border-color:#29b9ae; box-shadow:0 0 0 3px #20c6b715; }
+.layout-position input:disabled { opacity:.55; cursor:not-allowed; }
+.layout-card-hint { color:#8299a4; font-size:10px; }
 .layout-editor-row { display:grid; grid-template-columns:34px minmax(180px,1fr) auto auto; align-items:center; gap:12px; padding:10px; border:1px solid #263b47; border-radius:10px; background:#101d26; }
 .layout-order { width:28px; height:28px; border-radius:8px; display:grid; place-items:center; color:#6cd8cc; background:#173b3b; font-size:11px; font-weight:800; }
 .layout-editor-main { display:grid; gap:5px; min-width:0; }
@@ -1379,4 +1387,8 @@ html.operator-dashboard-only .weight-mode-label select:focus {
   .ticket-header-editor { grid-template-columns: 1fr; }
   .ticket-header-grid { gap: 6px; }
   .ticket-header-column .ticket-location { font-size: 10px; overflow-wrap: anywhere; }
+}
+
+@media (max-width: 760px) {
+  .layout-editor-grid { grid-template-columns:1fr; }
 }
