@@ -58,6 +58,7 @@
         <button class="nav-link" data-view="reports"><span class="nav-icon">▥</span> التقارير</button>
         <button class="nav-link" data-view="user-management"><span class="nav-icon">♙</span> إدارة المستخدمين</button>
         <button class="nav-link" data-view="customers"><span class="nav-icon">♧</span> العملاء والشركات</button>
+        <button class="nav-link" data-view="layout-settings" hidden><span class="nav-icon">⚙</span> تعديل الوزن والبون</button>
         <button class="nav-link" data-view="devices">الأجهزة والاتصال</button>
       </nav>
       <div class="sidebar-bottom">
@@ -98,28 +99,14 @@
             <div class="manual-entry">
               <div class="manual-entry-head"><div><strong>إدخال الوزنتين</strong><small>أدخل الوزن الأول والوزن الثاني ثم اضغط حفظ</small></div><span class="manual-tag">كجم</span></div>
               <div class="manual-weight-row weight-input-pair">
-                <label>الوزنة الأولى<input id="firstWeightInput" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الأول" inputmode="decimal" /></label>
-                <label>الوزنة الثانية<input id="secondWeightInput" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الثاني" inputmode="decimal" /></label>
+                <label><span id="firstWeightFieldLabel">الوزنة الأولى</span><input id="firstWeightInput" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الأول" inputmode="decimal" /></label>
+                <label><span id="secondWeightFieldLabel">الوزنة الثانية</span><input id="secondWeightInput" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الثاني" inputmode="decimal" /></label>
               </div>
               <label class="weight-mode-label">مصدر قراءة الوزن المباشر<select id="weightMode"><option value="auto" selected>تلقائي — من الميزان المتصل</option><option value="manual">يدوي — أدخل الوزنتين بالأسفل</option></select></label>
             </div>
             <div class="capture-area">
               <div class="capture-title"><div><strong>بيانات العملية</strong><small id="captureHelp">أدخل بيانات العميل والسيارة والوزنتين ثم اضغط حفظ لإصدار البون</small></div></div>
-              <div class="form-grid" id="ticketDetailsFields">
-                <label>اسم العميل / الشركة<input id="customerInput" placeholder="اسم العميل أو الشركة" /></label>
-                <label>تصنيف الجهة<select id="customerTypeInput"><option value="customer">عميل</option><option value="company">شركة</option></select></label>
-                <label>اسم السائق<input id="driverInput" placeholder="اسم السائق" /></label>
-                <label>اسم الشحنة<input id="shipmentInput" placeholder="اسم أو وصف الشحنة" /></label>
-                <label>المحافظة<input id="governorateInput" placeholder="اكتب المحافظة" /></label>
-                <label class="movement-type-field">نوع الحركة
-                  <select id="movementTypeInput">
-                    <option value="وارد" selected>وارد</option>
-                    <option value="صادر">صادر</option>
-                  </select>
-                </label>
-                <label class="vehicle-number-field">رقم السيارة<input id="plateInput" placeholder="مثال: أ ب ج 1234" /></label>
-                <label class="trailer-number-field">رقم المقطورة<input id="trailerInput" placeholder="رقم المقطورة" /></label>
-              </div>
+              <div class="form-grid" id="ticketDetailsFields"></div>
               <div class="weigh-captures">
                 <div class="capture-box net-box" id="netCaptureBox" hidden><span>صافي الحمولة المتوقع</span><strong id="netWeight">—</strong><small>الفرق بين الوزنتين</small></div>
               </div>
@@ -150,6 +137,50 @@
         <div class="panel supervisor-users-panel"><div class="panel-heading"><div><h3>حسابات التشغيل</h3><small>إدارة صلاحيات دخول المستخدمين</small></div><span class="record-count">المستخدمون</span></div>
           <div class="table-wrap"><table><thead><tr><th>الاسم</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody id="supervisorUsersTable"><tr class="empty-row"><td colspan="3">جارٍ تحميل المستخدمين...</td></tr></tbody></table></div>
         </div>
+      </section>
+
+      <section class="view" id="view-layout-settings" hidden>
+        <div class="section-intro">
+          <div><h2>تعديل الوزن والبون</h2><p>تحكم في خانات تسجيل عملية الوزن، ثم حدد البيانات التي تظهر في البون المطبوع.</p></div>
+          <button class="btn btn-outline" type="button" id="restoreLayoutDefaults">استعادة الإعدادات الافتراضية</button>
+        </div>
+        <div class="layout-tabs" role="tablist" aria-label="إعدادات الوزن والبون">
+          <button class="layout-tab active" type="button" data-layout-tab="weight">تعديل خانات الوزن</button>
+          <button class="layout-tab" type="button" data-layout-tab="ticket">تعديل خانات البون</button>
+        </div>
+        <section class="panel layout-manager-panel" id="weightLayoutPanel">
+          <div class="panel-heading"><div><h3>خانات تسجيل الوزن</h3><small>غيّر الاسم، رتّب الخانات، أو أخفِ واحذف أي خانة. الإعدادات ستؤثر على عمليات الوزن الجديدة فقط.</small></div></div>
+          <div id="weightFieldEditor" class="layout-editor-list"></div>
+          <div class="layout-add-box">
+            <div><strong>إضافة خانة جديدة</strong><small>الخانة الجديدة تُحفظ مع بيانات عملية الوزن ويمكن إضافتها إلى البون.</small></div>
+            <div class="layout-add-controls">
+              <input id="newWeightFieldName" type="text" maxlength="60" placeholder="اسم الخانة الجديدة" />
+              <select id="newWeightFieldType" aria-label="نوع الخانة"><option value="text">نص</option><option value="number">رقم</option><option value="date">تاريخ</option></select>
+              <button class="btn btn-primary" type="button" id="addWeightFieldButton">إضافة الخانة</button>
+            </div>
+          </div>
+        </section>
+        <section class="panel layout-manager-panel" id="ticketLayoutPanel" hidden>
+          <div class="panel-heading"><div><h3>رأس البون العلوي</h3><small>تحكم في 3 أعمدة أعلى البون: اليمين والوسط والشمال. لكل عمود 3 سطور بنفس تنسيق عنوان الموقع، ويمكن تعديلها أو حذفها.</small></div></div>
+          <div id="ticketHeaderEditor" class="ticket-header-editor"></div>
+          <div class="panel-heading ticket-content-heading"><div><h3>بيانات البون</h3><small>أضف خانات من بيانات الوزن، وعدّل اسم ظهورها ورتّبها أو احذفها من البون فقط.</small></div></div>
+          <div id="ticketFieldEditor" class="layout-editor-list"></div>
+          <div class="layout-add-box">
+            <div><strong>إضافة خانة من بيانات الوزن</strong><small>تظهر هنا الخانات المضافة والمفعّلة في نموذج الوزن، بالإضافة إلى بيانات الوزنتين والصافي والتاريخ.</small></div>
+            <div class="layout-add-controls">
+              <select id="ticketAddFieldSelect" aria-label="اختيار خانة من بيانات الوزن"><option value="">اختر خانة من بيانات الوزن</option></select>
+              <button class="btn btn-primary" type="button" id="addTicketFieldButton">إضافة إلى البون</button>
+            </div>
+          </div>
+          <div class="layout-add-box layout-static-text-box">
+            <div><strong>إضافة عنوان أو نص ثابت</strong><small>مثل اسم الموقع أو سطر توضيحي يظهر في البون.</small></div>
+            <div class="layout-add-controls">
+              <input id="newTicketStaticText" type="text" maxlength="100" placeholder="اكتب النص الثابت" />
+              <button class="btn btn-outline" type="button" id="addTicketStaticTextButton">إضافة نص</button>
+            </div>
+          </div>
+        </section>
+        <p class="layout-manager-note">حذف خانة من البون لا يحذفها من بيانات الوزن. وحذف خانة من نموذج الوزن لا يغيّر التذاكر القديمة أو بياناتها المحفوظة.</p>
       </section>
 
       <section class="view" id="view-customers">
@@ -390,8 +421,8 @@
         <div class="manual-entry">
           <div class="manual-entry-head"><div><strong>إدخال الوزنتين</strong><small>أدخل الوزن الأول والوزن الثاني</small></div><span class="manual-tag">كجم</span></div>
           <div class="manual-weight-row weight-input-pair">
-            <label>الوزنة الأولى<input id="supervisorFirstWeight" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الأول" required /></label>
-            <label>الوزنة الثانية<input id="supervisorSecondWeight" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الثاني" required /></label>
+            <label><span id="supervisorFirstWeightFieldLabel">الوزنة الأولى</span><input id="supervisorFirstWeight" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الأول" required /></label>
+            <label><span id="supervisorSecondWeightFieldLabel">الوزنة الثانية</span><input id="supervisorSecondWeight" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الثاني" required /></label>
           </div>
           <div class="weigh-captures">
             <div class="capture-box net-box" id="supervisorNetCaptureBox" hidden><span>صافي الحمولة المتوقع</span><strong id="supervisorNetWeight">—</strong><small>الفرق بين الوزنتين</small></div>
@@ -399,18 +430,7 @@
         </div>
         <div class="capture-area">
           <div class="capture-title"><div><strong>بيانات العملية</strong><small>أدخل بيانات السيارة والعميل ثم حدد تاريخ ووقت العملية</small></div></div>
-          <div class="form-grid" id="supervisorTicketDetailsFields">
-            <label>اسم العميل / الشركة<input id="supervisorCustomer" placeholder="اسم العميل أو الشركة" /></label>
-            <label>تصنيف الجهة<select id="supervisorCustomerType"><option value="customer">عميل</option><option value="company">شركة</option></select></label>
-            <label>اسم السائق<input id="supervisorDriver" placeholder="اسم السائق" /></label>
-            <label>اسم الشحنة<input id="supervisorShipment" placeholder="اسم أو وصف الشحنة" /></label>
-            <label>المحافظة<input id="supervisorGovernorate" placeholder="اكتب المحافظة" /></label>
-            <label class="movement-type-field">نوع الحركة
-              <select id="supervisorMovementType"><option value="وارد" selected>وارد</option><option value="صادر">صادر</option></select>
-            </label>
-            <label class="vehicle-number-field">رقم السيارة<input id="supervisorPlate" placeholder="مثال: أ ب ج 1234" required /></label>
-            <label class="trailer-number-field">رقم المقطورة<input id="supervisorTrailer" placeholder="رقم المقطورة" /></label>
-          </div>
+          <div class="form-grid" id="supervisorTicketDetailsFields"></div>
           <div class="supervisor-datetime-row">
             <label>تاريخ العملية<input id="supervisorRecordDate" type="date" required /></label>
             <label>وقت العملية<input id="supervisorRecordTime" type="time" step="60" required /></label>
