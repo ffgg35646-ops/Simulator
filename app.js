@@ -273,6 +273,14 @@
     [items[index], items[next]] = [items[next], items[index]];
     return true;
   }
+  function moveWeightEditorItem(id, direction) {
+    const fields = getWeightFields();
+    const index = fields.findIndex(field => field.id === id);
+    const next = index + (direction === 'up' ? -1 : 1);
+    if (index < 2 || next < 2 || next >= fields.length) return false;
+    [fields[index], fields[next]] = [fields[next], fields[index]];
+    return true;
+  }
   function showLayoutTab(tab) {
     const weightActive = tab !== 'ticket';
     $('weightLayoutPanel').hidden = !weightActive;
@@ -325,12 +333,14 @@
   function handleLayoutEditorClick(event) {
     const weightMove = event.target.closest('[data-weight-move]');
     if (weightMove) {
-      moveEditorItem(getWeightFields(), weightMove.dataset.fieldId, weightMove.dataset.weightMove);
+      moveWeightEditorItem(weightMove.dataset.fieldId, weightMove.dataset.weightMove);
       persistLayoutSettings('تم تحديث ترتيب خانات الوزن');
       return;
     }
     const weightDelete = event.target.closest('[data-weight-delete]');
     if (weightDelete) {
+      const target = getWeightFields().find(field => field.id === weightDelete.dataset.weightDelete);
+      if (target?.system) return;
       settings.weightFields = getWeightFields().filter(field => field.id !== weightDelete.dataset.weightDelete);
       persistLayoutSettings('تم حذف الخانة من نموذج الوزن');
       return;
