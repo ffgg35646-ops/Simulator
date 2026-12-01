@@ -340,8 +340,12 @@
     if (weightDelete) {
       const target = getWeightFields().find(field => field.id === weightDelete.dataset.weightDelete);
       if (target?.system) return;
+      if (!target) return;
       settings.weightFields = getWeightFields().filter(field => field.id !== weightDelete.dataset.weightDelete);
-      persistLayoutSettings('تم حذف الخانة من نموذج الوزن');
+      settings.ticketFields = getTicketFields().filter(ticketField =>
+        ticketField.kind === 'text' || ticketField.key !== target.key
+      );
+      persistLayoutSettings('تم حذف الخانة من الوزن والبون معًا');
       return;
     }
     const ticketMove = event.target.closest('[data-ticket-move]');
@@ -698,6 +702,7 @@
         return '<div class="ticket-location">' + esc(String(field.label || '')).replace(/\n/g, '<br>') + '</div>';
       }
       const value = ticketValue(r, field.key);
+      if (value === '—' || value === '') return '';
       if (field.key === 'netWeight') {
         return '<div class="ticket-net"><small>' + esc(field.label || 'صافي الحمولة') + '</small><strong>' + esc(value) + '</strong></div>';
       }
@@ -2005,8 +2010,15 @@
     const weightLabel = event.target.closest('[data-weight-label]');
     if (weightLabel) {
       const field = getWeightFields().find(item => item.id === weightLabel.dataset.weightLabel);
-      if (field) field.label = weightLabel.value.trim() || field.label;
-      persistLayoutSettings('تم حفظ اسم خانة الوزن');
+      if (field) {
+        field.label = weightLabel.value.trim() || field.label;
+        getTicketFields().forEach(ticketField => {
+          if (ticketField.kind !== 'text' && ticketField.key === field.key && !ticketField.labelCustomized) {
+            ticketField.label = field.label;
+          }
+        });
+      }
+      persistLayoutSettings('تم حفظ اسم خانة الوزن وتحديث اسمها المرتبط في البون');
       return;
     }
     const weightEnabled = event.target.closest('[data-weight-enabled]');
@@ -2019,7 +2031,10 @@
     const ticketLabel = event.target.closest('[data-ticket-label]');
     if (ticketLabel) {
       const field = getTicketFields().find(item => item.id === ticketLabel.dataset.ticketLabel);
-      if (field) field.label = ticketLabel.value.trim() || field.label;
+      if (field) {
+        field.label = ticketLabel.value.trim() || field.label;
+        if (field.kind !== 'text') field.labelCustomized = true;
+      }
       persistLayoutSettings('تم حفظ اسم خانة البون');
       showLayoutTab('ticket');
       return;
