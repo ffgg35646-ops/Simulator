@@ -259,6 +259,32 @@
     }
     return String(value);
   }
+  function moveCustomTicketFieldsBeforeNet() {
+    const customKeys = new Set(getWeightFields()
+      .filter(field => !field.system && !field.builtin)
+      .map(field => field.key));
+    if (!customKeys.size) return false;
+
+    const ticketFields = getTicketFields();
+    const existingCustomTicketFields = ticketFields.filter(field =>
+      field.kind !== 'text' && customKeys.has(field.key)
+    );
+    if (!existingCustomTicketFields.length) return false;
+
+    const remainingFields = ticketFields.filter(field =>
+      field.kind === 'text' || !customKeys.has(field.key)
+    );
+    const netIndex = remainingFields.findIndex(field =>
+      field.kind !== 'text' && field.key === 'netWeight'
+    );
+    const insertAt = netIndex >= 0 ? netIndex : remainingFields.length;
+    remainingFields.splice(insertAt, 0, ...existingCustomTicketFields);
+
+    const changed = remainingFields.some((field, index) => field !== ticketFields[index]);
+    if (changed) settings.ticketFields = remainingFields;
+    return changed;
+  }
+
   function persistLayoutSettings(message = 'تم حفظ إعدادات الوزن والبون') {
     settings.weightFields = getWeightFields();
     settings.ticketFields = getTicketFields();
@@ -383,18 +409,15 @@
     const newField = { id, key: id, label, placeholder: label, type, enabled: true, builtin: false };
     getWeightFields().push(newField);
 
+    // Keep previously-added custom fields before net weight, and insert this field
+    // immediately after the other custom fields so net weight remains the final ticket field.
+    moveCustomTicketFieldsBeforeNet();
     const ticketFields = getTicketFields();
     if (!ticketFields.some(field => field.kind !== 'text' && field.key === id)) {
-      const customWeightKeys = new Set(getWeightFields()
-        .filter(field => !field.system && !field.builtin)
-        .map(field => field.key));
-      const netIndex = ticketFields.findIndex(field => field.kind !== 'text' && field.key === 'netWeight');
-      let insertAt = netIndex >= 0 ? netIndex + 1 : ticketFields.length;
-      while (insertAt < ticketFields.length) {
-        const nextField = ticketFields[insertAt];
-        if (nextField.kind !== 'text' && customWeightKeys.has(nextField.key)) insertAt += 1;
-        else break;
-      }
+      const netIndex = ticketFields.findIndex(field =>
+        field.kind !== 'text' && field.key === 'netWeight'
+      );
+      const insertAt = netIndex >= 0 ? netIndex : ticketFields.length;
       ticketFields.splice(insertAt, 0, { id: 'ticket_' + id, kind: 'field', key: id, label });
     }
     $('newWeightFieldName').value = '';
@@ -2141,6 +2164,10 @@
     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='weighbridge-records.csv';a.click();URL.revokeObjectURL(url);
     showToast('تم تجهيز ملف CSV');
   }
+
+  // One-time local settings migration: move custom ticket fields that an earlier
+  // build placed after net weight to the correct position before net weight.
+  if (moveCustomTicketFieldsBeforeNet()) writeJSON(SETTINGS_KEY, settings);
 
   renderConfiguredWeightForms();
   renderLayoutEditors();
