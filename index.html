@@ -99,8 +99,8 @@
             <div class="manual-entry">
               <div class="manual-entry-head"><div><strong>إدخال الوزنتين</strong><small>أدخل الوزن الأول والوزن الثاني ثم اضغط حفظ</small></div><span class="manual-tag">كجم</span></div>
               <div class="manual-weight-row weight-input-pair">
-                <label>الوزنة الأولى<input id="firstWeightInput" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الأول" inputmode="decimal" /></label>
-                <label>الوزنة الثانية<input id="secondWeightInput" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الثاني" inputmode="decimal" /></label>
+                <label><span id="firstWeightFieldLabel">الوزنة الأولى</span><input id="firstWeightInput" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الأول" inputmode="decimal" /></label>
+                <label><span id="secondWeightFieldLabel">الوزنة الثانية</span><input id="secondWeightInput" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الثاني" inputmode="decimal" /></label>
               </div>
               <label class="weight-mode-label">مصدر قراءة الوزن المباشر<select id="weightMode"><option value="auto" selected>تلقائي — من الميزان المتصل</option><option value="manual">يدوي — أدخل الوزنتين بالأسفل</option></select></label>
             </div>
@@ -419,8 +419,8 @@
         <div class="manual-entry">
           <div class="manual-entry-head"><div><strong>إدخال الوزنتين</strong><small>أدخل الوزن الأول والوزن الثاني</small></div><span class="manual-tag">كجم</span></div>
           <div class="manual-weight-row weight-input-pair">
-            <label>الوزنة الأولى<input id="supervisorFirstWeight" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الأول" required /></label>
-            <label>الوزنة الثانية<input id="supervisorSecondWeight" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الثاني" required /></label>
+            <label><span id="supervisorFirstWeightFieldLabel">الوزنة الأولى</span><input id="supervisorFirstWeight" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الأول" required /></label>
+            <label><span id="supervisorSecondWeightFieldLabel">الوزنة الثانية</span><input id="supervisorSecondWeight" type="number" min="0" max="500000" step="0.01" placeholder="أدخل الوزن الثاني" required /></label>
           </div>
           <div class="weigh-captures">
             <div class="capture-box net-box" id="supervisorNetCaptureBox" hidden><span>صافي الحمولة المتوقع</span><strong id="supervisorNetWeight">—</strong><small>الفرق بين الوزنتين</small></div>
