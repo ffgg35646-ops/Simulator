@@ -485,18 +485,25 @@ html.operator-dashboard-only .operator-logout-button[hidden]{
 .account-form-message{min-height:18px;margin:0;color:#65d6c8;font-size:10px;line-height:1.8}
 .account-form-message.is-error{color:#f2a0a0}
 .account-form-actions{display:flex;gap:9px;justify-content:flex-start}
-.supervisor-add-modal{
-  width:min(820px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px;
-  background:#13212b;border:1px solid #2c424f;border-radius:15px;color:#edf5f6;
-  box-shadow:0 25px 90px #0008;
-}
+ .supervisor-inline-panel{display:none}
+ html.supervisor-dashboard-only .supervisor-inline-panel{display:block}
+ html.supervisor-dashboard-only .view-dashboard .welcome-row,
+ html.supervisor-dashboard-only #dashboardStatsGrid,
+ html.supervisor-dashboard-only .view-dashboard .work-grid,
+ html.supervisor-dashboard-only .view-dashboard .recent-panel{display:none!important}
+ #supervisorAddModal{padding:0;border:0;background:transparent;box-shadow:none}
+ .supervisor-add-modal{
+   width:100%;max-height:none;overflow:visible;padding:0;
+   background:#13212b;border:1px solid #2c424f;border-radius:15px;color:#edf5f6;
+   box-shadow:none;
+ }
 .supervisor-add-modal .modal-heading{border-color:#2b414e;margin-bottom:15px}
 .supervisor-add-modal .modal-heading h3{color:#edf5f6;font-size:15px}
 .supervisor-add-modal .modal-heading button{color:#b9cbd1}
 .supervisor-add-form .manual-entry{margin-top:0}
-.supervisor-add-form .manual-weight-row.weight-input-pair input{height:60px;min-height:60px}
+ .supervisor-add-form .manual-weight-row.weight-input-pair input{height:70px;min-height:70px}
 .supervisor-add-form .form-grid{margin-top:12px}
-.supervisor-add-form .form-grid input,.supervisor-add-form .form-grid select{height:54px;min-height:54px}
+ .supervisor-add-form .form-grid input,.supervisor-add-form .form-grid select{height:70px;min-height:70px}
 .supervisor-datetime-row{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:15px;
 }
