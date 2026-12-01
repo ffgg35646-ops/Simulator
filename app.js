@@ -22,8 +22,12 @@
     { id: 'plate', key: 'plate', label: 'رقم السيارة', placeholder: 'مثال: أ ب ج 1234', type: 'text', enabled: true, builtin: true },
     { id: 'trailer', key: 'trailer', label: 'رقم المقطورة', placeholder: 'رقم المقطورة', type: 'text', enabled: true, builtin: true }
   ];
+  const DEFAULT_TICKET_HEADER_COLUMNS = {
+    right: ['محافظة الغربية', 'مدينة السادات', 'المدفن الصحي'],
+    center: ['', '', ''],
+    left: ['', '', '']
+  };
   const DEFAULT_TICKET_FIELDS = [
-    { id: 'ticket-location', kind: 'text', label: 'مدينة السادات\nالمدفن الصحي' },
     { id: 'ticket-customer', kind: 'field', key: 'customer', label: 'اسم العميل' },
     { id: 'ticket-driver', kind: 'field', key: 'driver', label: 'اسم السائق' },
     { id: 'ticket-movement', kind: 'field', key: 'movementType', label: 'نوع الحركة' },
@@ -85,8 +89,30 @@
     if (!Array.isArray(settings.weightFields)) settings.weightFields = JSON.parse(JSON.stringify(DEFAULT_WEIGHT_FIELDS));
     return settings.weightFields;
   }
+  function getTicketHeaderColumns() {
+    if (!settings.ticketHeaderColumns || typeof settings.ticketHeaderColumns !== 'object') {
+      const legacyHeader = Array.isArray(settings.ticketFields)
+        ? settings.ticketFields.find(field => field.id === 'ticket-location' && field.kind === 'text')
+        : null;
+      if (legacyHeader) {
+        const oldLines = String(legacyHeader.label || '').split('\\n').map(line => line.trim()).filter(Boolean);
+        if (!oldLines.some(line => line === 'محافظة الغربية')) oldLines.unshift('محافظة الغربية');
+        settings.ticketHeaderColumns = { right: oldLines.slice(0, 3), center: [], left: [] };
+        settings.ticketFields = settings.ticketFields.filter(field => field.id !== 'ticket-location');
+      } else {
+        settings.ticketHeaderColumns = JSON.parse(JSON.stringify(DEFAULT_TICKET_HEADER_COLUMNS));
+      }
+    }
+    const columns = settings.ticketHeaderColumns;
+    ['right', 'center', 'left'].forEach(key => {
+      const values = Array.isArray(columns[key]) ? columns[key] : [];
+      columns[key] = Array.from({ length: 3 }, (_, index) => String(values[index] ?? '').slice(0, 100));
+    });
+    return columns;
+  }
   function getTicketFields() {
     if (!Array.isArray(settings.ticketFields)) settings.ticketFields = JSON.parse(JSON.stringify(DEFAULT_TICKET_FIELDS));
+    if (settings.ticketFields.some(field => field.id === 'ticket-location')) getTicketHeaderColumns();
     return settings.ticketFields;
   }
   function weightFieldDomId(field, supervisor) {
@@ -209,6 +235,7 @@
   function persistLayoutSettings(message = 'تم حفظ إعدادات الوزن والبون') {
     settings.weightFields = getWeightFields();
     settings.ticketFields = getTicketFields();
+    settings.ticketHeaderColumns = getTicketHeaderColumns();
     writeJSON(SETTINGS_KEY, settings);
     renderConfiguredWeightForms();
     renderLayoutEditors();
@@ -265,8 +292,31 @@
       $('addTicketFieldButton').disabled = !available.length;
     }
   }
+  function renderTicketHeaderEditor() {
+    const host = $('ticketHeaderEditor');
+    if (!host) return;
+    const columns = getTicketHeaderColumns();
+    const definitions = [
+      { key: 'right', title: 'اليمين' },
+      { key: 'center', title: 'الوسط' },
+      { key: 'left', title: 'الشمال' }
+    ];
+    host.innerHTML = definitions.map(column =>
+      '<div class="ticket-header-editor-column" dir="rtl">' +
+        '<h4>' + column.title + '</h4>' +
+        columns[column.key].map((label, index) =>
+          '<div class="ticket-header-editor-row">' +
+            '<span>' + (index + 1) + '</span>' +
+            '<input type="text" maxlength="100" value="' + esc(label) + '" data-ticket-header-label="' + column.key + '" data-ticket-header-index="' + index + '" aria-label="الخانة ' + (index + 1) + ' - ' + column.title + '" placeholder="اكتب النص هنا" />' +
+            '<button type="button" class="btn btn-danger-ghost" data-ticket-header-delete="' + column.key + '" data-ticket-header-index="' + index + '">حذف</button>' +
+          '</div>'
+        ).join('') +
+      '</div>'
+    ).join('');
+  }
   function renderLayoutEditors() {
     renderWeightFieldEditor();
+    renderTicketHeaderEditor();
     renderTicketFieldEditor();
   }
   function moveEditorItem(items, id, direction) {
@@ -334,6 +384,17 @@
     showLayoutTab('ticket');
   }
   function handleLayoutEditorClick(event) {
+    const headerDelete = event.target.closest('[data-ticket-header-delete]');
+    if (headerDelete) {
+      const column = headerDelete.dataset.ticketHeaderDelete;
+      const index = Number(headerDelete.dataset.ticketHeaderIndex);
+      if (['right', 'center', 'left'].includes(column) && Number.isInteger(index) && index >= 0 && index < 3) {
+        getTicketHeaderColumns()[column][index] = '';
+        persistLayoutSettings('تم حذف السطر من رأس البون');
+        showLayoutTab('ticket');
+      }
+      return;
+    }
     const weightMove = event.target.closest('[data-weight-move]');
     if (weightMove) {
       moveWeightEditorItem(weightMove.dataset.fieldId, weightMove.dataset.weightMove);
@@ -713,7 +774,18 @@
       }
       return ticketField(field.label || field.key, value);
     }).join('');
-    return '<div class="ticket-paper"><div class="ticket-fields-grid">' + fields + '</div></div>';
+    const headerColumns = getTicketHeaderColumns();
+    const headerMarkup = ['right', 'center', 'left'].map(side => {
+      const lines = headerColumns[side].filter(label => String(label || '').trim());
+      if (!lines.length) return '<div class="ticket-header-column" data-align="' + side + '"></div>';
+      return '<div class="ticket-header-column" data-align="' + side + '">' +
+        lines.map(label => '<div class="ticket-location">' + esc(label) + '</div>').join('') +
+      '</div>';
+    }).join('');
+    const hasHeaderText = ['right', 'center', 'left'].some(side => headerColumns[side].some(label => String(label || '').trim()));
+    return '<div class="ticket-paper">' +
+      (hasHeaderText ? '<div class="ticket-header-grid">' + headerMarkup + '</div>' : '') +
+      '<div class="ticket-fields-grid">' + fields + '</div></div>';
   }
   function ticketField(label, value) { return '<div class="ticket-field"><small>'+esc(label)+'</small><strong>'+esc(String(value))+'</strong></div>'; }
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -2007,10 +2079,12 @@
     if (!confirm('استعادة خانات الوزن والبون الافتراضية؟ سيتم استبدال إعدادات العرض الحالية فقط ولن تُحذف سجلات الوزن.')) return;
     settings.weightFields = JSON.parse(JSON.stringify(DEFAULT_WEIGHT_FIELDS));
     settings.ticketFields = JSON.parse(JSON.stringify(DEFAULT_TICKET_FIELDS));
+    settings.ticketHeaderColumns = JSON.parse(JSON.stringify(DEFAULT_TICKET_HEADER_COLUMNS));
     persistLayoutSettings('تمت استعادة إعدادات الوزن والبون الافتراضية');
   });
   $('weightFieldEditor').addEventListener('click', handleLayoutEditorClick);
   $('ticketFieldEditor').addEventListener('click', handleLayoutEditorClick);
+  $('ticketHeaderEditor').addEventListener('click', handleLayoutEditorClick);
   document.addEventListener('change', event => {
     const weightLabel = event.target.closest('[data-weight-label]');
     if (weightLabel) {
@@ -2031,6 +2105,17 @@
       const field = getWeightFields().find(item => item.id === weightEnabled.dataset.weightEnabled);
       if (field) field.enabled = weightEnabled.checked;
       persistLayoutSettings('تم تحديث ظهور خانة الوزن');
+      return;
+    }
+    const ticketHeaderLabel = event.target.closest('[data-ticket-header-label]');
+    if (ticketHeaderLabel) {
+      const column = ticketHeaderLabel.dataset.ticketHeaderLabel;
+      const index = Number(ticketHeaderLabel.dataset.ticketHeaderIndex);
+      if (['right', 'center', 'left'].includes(column) && Number.isInteger(index) && index >= 0 && index < 3) {
+        getTicketHeaderColumns()[column][index] = ticketHeaderLabel.value.trim().slice(0, 100);
+      }
+      persistLayoutSettings('تم حفظ رأس البون');
+      showLayoutTab('ticket');
       return;
     }
     const ticketLabel = event.target.closest('[data-ticket-label]');
