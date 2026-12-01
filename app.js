@@ -95,7 +95,7 @@
         ? settings.ticketFields.find(field => field.id === 'ticket-location' && field.kind === 'text')
         : null;
       if (legacyHeader) {
-        const oldLines = String(legacyHeader.label || '').split('\\n').map(line => line.trim()).filter(Boolean);
+        const oldLines = String(legacyHeader.label || '').split('\n').map(line => line.trim()).filter(Boolean);
         if (!oldLines.some(line => line === 'محافظة الغربية')) oldLines.unshift('محافظة الغربية');
         settings.ticketHeaderColumns = { right: oldLines.slice(0, 3), center: [], left: [] };
         settings.ticketFields = settings.ticketFields.filter(field => field.id !== 'ticket-location');
