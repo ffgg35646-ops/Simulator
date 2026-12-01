@@ -11,6 +11,8 @@
   let records = desktop ? [] : readJSON(STORAGE_KEY, []);
   let settings = readJSON(SETTINGS_KEY, { systemName: 'Weighbridge 120T' });
   const DEFAULT_WEIGHT_FIELDS = [
+    { id: 'firstWeight', key: 'firstWeight', label: 'الوزنة الأولى', type: 'system', enabled: true, builtin: true, system: true },
+    { id: 'secondWeight', key: 'secondWeight', label: 'الوزنة الثانية', type: 'system', enabled: true, builtin: true, system: true },
     { id: 'customer', key: 'customer', label: 'اسم العميل / الشركة', placeholder: 'اسم العميل أو الشركة', type: 'text', enabled: true, builtin: true },
     { id: 'customerType', key: 'customerType', label: 'تصنيف الجهة', type: 'select', enabled: true, builtin: true },
     { id: 'driver', key: 'driver', label: 'اسم السائق', placeholder: 'اسم السائق', type: 'text', enabled: true, builtin: true },
@@ -124,11 +126,15 @@
     return '<label>' + esc(field.label) + control + '</label>';
   }
   function renderConfiguredWeightForms(supervisorRecord = null) {
-    const fields = getWeightFields().filter(field => field.enabled !== false);
+    const fields = getWeightFields().filter(field => field.enabled !== false && !field.system);
     const main = $('ticketDetailsFields');
     const supervisor = $('supervisorTicketDetailsFields');
     if (main) main.innerHTML = fields.map(field => renderWeightFieldControl(field, false, null)).join('');
     if (supervisor) supervisor.innerHTML = fields.map(field => renderWeightFieldControl(field, true, supervisorRecord)).join('');
+    const firstLabel = getWeightFields().find(field => field.id === 'firstWeight')?.label || 'الوزنة الأولى';
+    const secondLabel = getWeightFields().find(field => field.id === 'secondWeight')?.label || 'الوزنة الثانية';
+    ['firstWeightFieldLabel', 'supervisorFirstWeightFieldLabel'].forEach(id => { if ($(id)) $(id).textContent = firstLabel; });
+    ['secondWeightFieldLabel', 'supervisorSecondWeightFieldLabel'].forEach(id => { if ($(id)) $(id).textContent = secondLabel; });
   }
   function collectConfiguredWeightDetails(containerId) {
     const details = { customFields: {} };
@@ -170,8 +176,8 @@
   }
   function availableTicketFieldOptions() {
     const options = [
-      { key: 'firstWeight', label: 'الوزنة الأولى' },
-      { key: 'secondWeight', label: 'الوزنة الثانية' },
+      { key: 'firstWeight', label: getWeightFields().find(field => field.id === 'firstWeight')?.label || 'الوزنة الأولى' },
+      { key: 'secondWeight', label: getWeightFields().find(field => field.id === 'secondWeight')?.label || 'الوزنة الثانية' },
       { key: 'netWeight', label: 'صافي الحمولة' },
       { key: 'createdAt', label: 'تاريخ ووقت العملية' },
       { key: 'id', label: 'رقم التذكرة' },
@@ -212,13 +218,15 @@
     host.innerHTML = fields.map((field, index) =>
       '<div class="layout-editor-row">' +
         '<span class="layout-order">' + (index + 1) + '</span>' +
-        '<div class="layout-editor-main"><strong>' + esc(field.builtin ? 'حقل أساسي' : 'حقل مضاف') + '</strong>' +
+        '<div class="layout-editor-main"><strong>' + esc(field.system ? 'حقل أساسي — مطلوب لحساب الوزن' : field.builtin ? 'حقل أساسي' : 'حقل مضاف') + '</strong>' +
           '<input type="text" maxlength="60" value="' + esc(field.label) + '" data-weight-label="' + esc(field.id) + '" aria-label="اسم الحقل" /></div>' +
-        '<label class="layout-enabled"><input type="checkbox" data-weight-enabled="' + esc(field.id) + '"' + (field.enabled !== false ? ' checked' : '') + ' /> ظاهر</label>' +
+        (field.system
+          ? '<span class="layout-protected-tag">ثابت</span>'
+          : '<label class="layout-enabled"><input type="checkbox" data-weight-enabled="' + esc(field.id) + '"' + (field.enabled !== false ? ' checked' : '') + ' /> ظاهر</label>') +
         '<div class="layout-row-actions">' +
-          '<button type="button" class="btn btn-outline" data-weight-move="up" data-field-id="' + esc(field.id) + '" aria-label="تحريك لأعلى"' + (index === 0 ? ' disabled' : '') + '>↑</button>' +
-          '<button type="button" class="btn btn-outline" data-weight-move="down" data-field-id="' + esc(field.id) + '" aria-label="تحريك لأسفل"' + (index === fields.length - 1 ? ' disabled' : '') + '>↓</button>' +
-          '<button type="button" class="btn btn-danger-ghost" data-weight-delete="' + esc(field.id) + '">حذف</button>' +
+          '<button type="button" class="btn btn-outline" data-weight-move="up" data-field-id="' + esc(field.id) + '" aria-label="تحريك لأعلى"' + (field.system || index === 0 ? ' disabled' : '') + '>↑</button>' +
+          '<button type="button" class="btn btn-outline" data-weight-move="down" data-field-id="' + esc(field.id) + '" aria-label="تحريك لأسفل"' + (field.system || index === fields.length - 1 ? ' disabled' : '') + '>↓</button>' +
+          '<button type="button" class="btn btn-danger-ghost" data-weight-delete="' + esc(field.id) + '"' + (field.system ? ' disabled' : '') + '>حذف</button>' +
         '</div>' +
       '</div>'
     ).join('');
