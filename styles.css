@@ -487,10 +487,10 @@ html.operator-dashboard-only .operator-logout-button[hidden]{
 .account-form-actions{display:flex;gap:9px;justify-content:flex-start}
  .supervisor-inline-panel{display:none}
  html.supervisor-dashboard-only .supervisor-inline-panel{display:block}
- html.supervisor-dashboard-only .view-dashboard .welcome-row,
+ html.supervisor-dashboard-only #view-dashboard .welcome-row,
  html.supervisor-dashboard-only #dashboardStatsGrid,
- html.supervisor-dashboard-only .view-dashboard .work-grid,
- html.supervisor-dashboard-only .view-dashboard .recent-panel{display:none!important}
+ html.supervisor-dashboard-only #view-dashboard .work-grid,
+ html.supervisor-dashboard-only #view-dashboard .recent-panel{display:none!important}
  #supervisorAddModal{padding:0;border:0;background:transparent;box-shadow:none}
  .supervisor-add-modal{
    width:100%;max-height:none;overflow:visible;padding:0;
