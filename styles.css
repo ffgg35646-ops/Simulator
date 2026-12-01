@@ -1284,3 +1284,5 @@ html.operator-dashboard-only .weight-mode-label select:focus {
   .layout-manager-panel { padding:12px; }
   .ticket-fields-grid { grid-template-columns:1fr; }
 }
+
+.layout-protected-tag { color:#d6b77d; border:1px solid #725f3b; background:#30291b; border-radius:7px; padding:6px 9px; font-size:9px; white-space:nowrap; }
