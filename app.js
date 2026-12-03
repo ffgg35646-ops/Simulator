@@ -1449,6 +1449,8 @@
   }
 
   function switchView(name) {
+    // The weighing log is reserved for supervisor accounts.
+    if (name === 'weighings' && activeUser?.role !== 'supervisor') name = 'dashboard';
     // Operator accounts are intentionally limited to the single operating screen.
     if (activeUser?.role === 'operator' && name !== 'dashboard') name = 'dashboard';
     if (name === 'layout-settings' && activeUser?.role !== 'supervisor') name = activeUser?.role === 'operator' ? 'dashboard' : 'reports';
@@ -2949,17 +2951,23 @@
     const isOperator = activeUser?.role === 'operator';
     document.documentElement.classList.toggle('operator-dashboard-only', isOperator);
     document.documentElement.classList.toggle('supervisor-dashboard-only', isSupervisor);
-    const supervisorViews = ['dashboard', 'reports', 'user-management', 'customers', 'layout-settings'];
+    const supervisorViews = ['dashboard', 'weighings', 'reports', 'user-management', 'customers', 'layout-settings'];
     document.querySelectorAll('.nav-link').forEach(button => {
       button.hidden = isSupervisor
         ? !supervisorViews.includes(button.dataset.view)
-        : (isOperator && button.dataset.view !== 'dashboard');
+        : (button.dataset.view === 'weighings' || (isOperator && button.dataset.view !== 'dashboard'));
     });
     document.querySelectorAll('.view').forEach(view => {
       view.hidden = isSupervisor
         ? !supervisorViews.includes(view.id.replace('view-', ''))
-        : (isOperator && view.id !== 'view-dashboard');
+        : (view.id === 'view-weighings' || (isOperator && view.id !== 'view-dashboard'));
     });
+    // Column-count controls are supervisor-only; users retain the fixed defaults.
+    const weightColumnsControl = $('weightColumnsSelect')?.closest('.column-count-control');
+    const ticketColumnsControl = $('ticketColumnsSelect')?.closest('.ticket-columns-control');
+    if (weightColumnsControl) weightColumnsControl.hidden = !isSupervisor;
+    if (ticketColumnsControl) ticketColumnsControl.hidden = !isSupervisor;
+    document.querySelectorAll('[data-go="weighings"]').forEach(button => { button.hidden = !isSupervisor; });
     $('supervisorReportControls').hidden = !isSupervisor;
     $('supervisorDatabasePanel').hidden = !isSupervisor;
     $('supervisorAddRecord').hidden = true;
