@@ -1472,3 +1472,5 @@ html.operator-dashboard-only #view-dashboard .recent-panel table {
 
 /* Keep supervisor-only column controls hidden for every non-supervisor account. */
 .column-count-control[hidden] { display: none !important; }
+
+.text-button[hidden] { display: none !important; }
