@@ -182,12 +182,24 @@
     const select = $('weightColumnsSelect');
     if (select && select.value !== String(columns)) select.value = String(columns);
   }
+  function setSupervisorWeightColumns(value) {
+    const columns = Math.max(2, Math.min(10, Number.parseInt(value, 10) || 2));
+    const host = $('supervisorTicketDetailsFields');
+    if (host) host.style.setProperty('--supervisor-weight-columns', String(columns));
+    const select = $('supervisorWeightColumnsSelect');
+    if (select && select.value !== String(columns)) select.value = String(columns);
+    if (settings.supervisorWeightColumns !== columns) {
+      settings.supervisorWeightColumns = columns;
+      writeJSON(SETTINGS_KEY, settings);
+    }
+  }
   function renderConfiguredWeightForms(supervisorRecord = null) {
     const fields = getWeightFields().filter(field => field.enabled !== false && !field.system);
     const main = $('ticketDetailsFields');
     const supervisor = $('supervisorTicketDetailsFields');
     if (main) main.innerHTML = fields.map(field => renderWeightFieldControl(field, false, null)).join('');
     if (supervisor) supervisor.innerHTML = fields.map(field => renderWeightFieldControl(field, true, supervisorRecord)).join('');
+    setSupervisorWeightColumns(settings.supervisorWeightColumns ?? 2);
     const firstLabel = getWeightFields().find(field => field.id === 'firstWeight')?.label || 'الوزنة الأولى';
     const secondLabel = getWeightFields().find(field => field.id === 'secondWeight')?.label || 'الوزنة الثانية';
     ['firstWeightFieldLabel', 'supervisorFirstWeightFieldLabel'].forEach(id => { if ($(id)) $(id).textContent = firstLabel; });
@@ -2601,6 +2613,8 @@
   $('printTicket').addEventListener('click',printTicketOnly);
   $('weightColumnsSelect').addEventListener('change', event => setWeightColumns(event.target.value));
   setWeightColumns(2);
+  $('supervisorWeightColumnsSelect').addEventListener('change', event => setSupervisorWeightColumns(event.target.value));
+  setSupervisorWeightColumns(settings.supervisorWeightColumns ?? 2);
   $('ticketColumnsSelect').addEventListener('change', event => {
     const columns = Math.max(1, Math.min(10, Number.parseInt(event.target.value, 10) || 3));
     const grid = $('ticketContent').querySelector('.ticket-fields-grid');
