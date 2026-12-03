@@ -177,21 +177,20 @@
   }
   function setWeightColumns(value) {
     const columns = Math.max(2, Math.min(10, Number.parseInt(value, 10) || 2));
-    const host = $('ticketDetailsFields');
-    if (host) host.style.setProperty('--weight-columns', String(columns));
-    const select = $('weightColumnsSelect');
-    if (select && select.value !== String(columns)) select.value = String(columns);
+    const changed = settings.weightColumns !== columns;
+    settings.weightColumns = columns;
+    const operatorHost = $('ticketDetailsFields');
+    const supervisorHost = $('supervisorTicketDetailsFields');
+    if (operatorHost) operatorHost.style.setProperty('--weight-columns', String(columns));
+    if (supervisorHost) supervisorHost.style.setProperty('--supervisor-weight-columns', String(columns));
+    ['weightColumnsSelect', 'supervisorWeightColumnsSelect'].forEach(id => {
+      const select = $(id);
+      if (select && select.value !== String(columns)) select.value = String(columns);
+    });
+    if (changed) writeJSON(SETTINGS_KEY, settings);
   }
   function setSupervisorWeightColumns(value) {
-    const columns = Math.max(2, Math.min(10, Number.parseInt(value, 10) || 2));
-    const host = $('supervisorTicketDetailsFields');
-    if (host) host.style.setProperty('--supervisor-weight-columns', String(columns));
-    const select = $('supervisorWeightColumnsSelect');
-    if (select && select.value !== String(columns)) select.value = String(columns);
-    if (settings.supervisorWeightColumns !== columns) {
-      settings.supervisorWeightColumns = columns;
-      writeJSON(SETTINGS_KEY, settings);
-    }
+    setWeightColumns(value);
   }
   function renderConfiguredWeightForms(supervisorRecord = null) {
     const fields = getWeightFields().filter(field => field.enabled !== false && !field.system);
@@ -878,7 +877,9 @@
 
   function openTicket(record) {
     activeRecord = record;
-    const ticketColumns = Math.max(1, Math.min(10, Number.parseInt($('ticketColumnsSelect')?.value, 10) || 3));
+    const ticketColumns = Math.max(1, Math.min(10, Number.parseInt(settings.ticketColumns, 10) || 3));
+    const ticketColumnsSelect = $('ticketColumnsSelect');
+    if (ticketColumnsSelect) ticketColumnsSelect.value = String(ticketColumns);
     $('ticketContent').innerHTML = ticketMarkup(record, ticketColumns);
     // Ticket printing is available to both operator and supervisor accounts.
     $('printTicket').hidden = !['operator', 'supervisor'].includes(activeUser?.role);
@@ -2614,14 +2615,16 @@
   $('closeTicket2').addEventListener('click',()=>$('ticketModal').classList.remove('open'));
   $('printTicket').addEventListener('click',printTicketOnly);
   $('weightColumnsSelect').addEventListener('change', event => setWeightColumns(event.target.value));
-  setWeightColumns(2);
   $('supervisorWeightColumnsSelect').addEventListener('change', event => setSupervisorWeightColumns(event.target.value));
-  setSupervisorWeightColumns(settings.supervisorWeightColumns ?? 2);
+  setWeightColumns(settings.weightColumns ?? settings.supervisorWeightColumns ?? 2);
   $('ticketColumnsSelect').addEventListener('change', event => {
     const columns = Math.max(1, Math.min(10, Number.parseInt(event.target.value, 10) || 3));
+    settings.ticketColumns = columns;
+    writeJSON(SETTINGS_KEY, settings);
     const grid = $('ticketContent').querySelector('.ticket-fields-grid');
     if (grid) grid.style.setProperty('--ticket-columns', String(columns));
   });
+  $('ticketColumnsSelect').value = String(Math.max(1, Math.min(10, Number.parseInt(settings.ticketColumns, 10) || 3)));
   $('ticketModal').addEventListener('click',e=>{if(e.target===$('ticketModal'))$('ticketModal').classList.remove('open');});
   document.addEventListener('click',e=>{
     const editButton = e.target.closest('[data-edit-record]');
