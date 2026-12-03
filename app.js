@@ -1497,9 +1497,6 @@
       .trim();
     if (!payload) return null;
     const options = getCommPortHandlerOptions();
-    const digiLen = Math.max(0, Number.parseInt($('serialDigits')?.value || '0', 10) || 0);
-    const numericToken = payload.match(/[-+]?\\d+(?:[.,]\\d+)?/);
-    if (digiLen > 0 && numericToken && numericToken[0].replace(/\\D/g, '').length < digiLen) return null;
     if (options.beforeWeight) {
       const index = payload.indexOf(options.beforeWeight);
       if (index < 0) return null;
@@ -1510,6 +1507,9 @@
       if (index < 0) return null;
       payload = payload.slice(0, index);
     }
+    const digiLen = Math.max(0, Number.parseInt($('serialDigits')?.value || '0', 10) || 0);
+    const numericToken = payload.match(/[-+]?\d+(?:[.,]\d+)?/);
+    if (digiLen > 0 && numericToken && numericToken[0].replace(/\D/g, '').length < digiLen) return null;
     return parseSerialWeight(payload);
   }
 
