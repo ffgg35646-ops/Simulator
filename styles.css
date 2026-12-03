@@ -1438,21 +1438,7 @@ html.operator-dashboard-only .weight-mode-label select:focus {
   padding-left: 52px !important;
 }
 
-/* Operator sees only a compact four-row activity preview below the weighing form.
-   The full history and reports remain on their existing reports/history screens. */
-html.operator-dashboard-only #view-dashboard .recent-panel {
-  display: block !important;
-  margin-top: 14px;
-}
-html.operator-dashboard-only #view-dashboard .recent-panel .text-button {
-  display: none !important;
-}
-html.operator-dashboard-only #view-dashboard .recent-panel .table-wrap {
-  overflow-x: auto;
-}
-html.operator-dashboard-only #view-dashboard .recent-panel table {
-  min-width: 760px;
-}
+/* The recent weighing log is supervisor-only; role visibility is controlled in app.js. */
 
 
 /* Independent desktop column controls for weighing fields and ticket fields. */
