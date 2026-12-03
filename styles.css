@@ -1468,3 +1468,7 @@ html.operator-dashboard-only #view-dashboard .recent-panel table {
 @media(max-width:760px){.ticket-columns-control{display:none}}
 @media(max-width:560px){.capture-title{align-items:flex-start;flex-wrap:wrap}.column-count-control{font-size:9px}}
 @media(max-width:480px){.ticket-fields-grid{grid-template-columns:1fr!important}}
+
+
+/* Keep supervisor-only column controls hidden for every non-supervisor account. */
+.column-count-control[hidden] { display: none !important; }
