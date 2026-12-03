@@ -1462,6 +1462,7 @@ html.operator-dashboard-only #view-dashboard .recent-panel table {
 .ticket-modal-heading-main{display:flex;align-items:center;gap:18px;min-width:0}
 .ticket-modal-heading-main h3{white-space:nowrap}
 #ticketDetailsFields.form-grid{grid-template-columns:repeat(var(--weight-columns,2),minmax(0,1fr))!important}
+#supervisorTicketDetailsFields.form-grid{grid-template-columns:repeat(var(--supervisor-weight-columns,2),minmax(0,1fr))!important}
 .ticket-fields-grid{grid-template-columns:repeat(var(--ticket-columns,3),minmax(0,1fr))!important}
 @media(max-width:760px){.ticket-fields-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:760px){.ticket-columns-control{display:none}}
