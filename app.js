@@ -838,6 +838,8 @@
   function openTicket(record) {
     activeRecord = record;
     $('ticketContent').innerHTML = ticketMarkup(record);
+    // Ticket printing is available to both operator and supervisor accounts.
+    $('printTicket').hidden = !['operator', 'supervisor'].includes(activeUser?.role);
     $('ticketModal').classList.add('open');
   }
 
@@ -2906,6 +2908,7 @@
         : (isOperator && view.id !== 'view-dashboard');
     });
     $('supervisorReportControls').hidden = !isSupervisor;
+    $('supervisorDatabasePanel').hidden = !isSupervisor;
     $('supervisorAddRecord').hidden = true;
     $('supervisorAddUser').hidden = !isSupervisor;
     $('accountSettingsButton').hidden = !isSupervisor;
