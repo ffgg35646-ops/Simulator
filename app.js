@@ -413,9 +413,9 @@
       settings.ticketFields.splice(netIndex >= 0 && field.key !== 'netWeight' ? netIndex : settings.ticketFields.length, 0, ticketField);
     });
   }
-  function showLayoutMode(mode) {
+  function showLayoutMode(mode, syncFields = false) {
     layoutEditMode = mode === 'both' ? 'both' : 'weight';
-    if (layoutEditMode === 'both') {
+    if (layoutEditMode === 'both' && syncFields) {
       syncWeightFieldsToTicket();
       writeJSON(SETTINGS_KEY, settings);
       renderLayoutEditors();
@@ -2210,7 +2210,7 @@
   renderConfiguredWeightForms();
   renderLayoutEditors();
   document.querySelectorAll('[data-layout-mode]').forEach(button => {
-    button.addEventListener('click', () => showLayoutMode(button.dataset.layoutMode));
+    button.addEventListener('click', () => showLayoutMode(button.dataset.layoutMode, true));
   });
   showLayoutMode('weight');
   $('addWeightFieldButton').addEventListener('click', addWeightField);
