@@ -175,6 +175,13 @@
       field.id === 'trailer' ? 'trailer-number-field' : '';
     return '<label' + (labelClass ? ' class="' + labelClass + '"' : '') + '>' + esc(field.label) + control + '</label>';
   }
+  function setWeightColumns(value) {
+    const columns = Math.max(2, Math.min(10, Number.parseInt(value, 10) || 2));
+    const host = $('ticketDetailsFields');
+    if (host) host.style.setProperty('--weight-columns', String(columns));
+    const select = $('weightColumnsSelect');
+    if (select && select.value !== String(columns)) select.value = String(columns);
+  }
   function renderConfiguredWeightForms(supervisorRecord = null) {
     const fields = getWeightFields().filter(field => field.enabled !== false && !field.system);
     const main = $('ticketDetailsFields');
@@ -859,7 +866,8 @@
 
   function openTicket(record) {
     activeRecord = record;
-    $('ticketContent').innerHTML = ticketMarkup(record);
+    const ticketColumns = Math.max(1, Math.min(10, Number.parseInt($('ticketColumnsSelect')?.value, 10) || 3));
+    $('ticketContent').innerHTML = ticketMarkup(record, ticketColumns);
     // Ticket printing is available to both operator and supervisor accounts.
     $('printTicket').hidden = !['operator', 'supervisor'].includes(activeUser?.role);
     $('ticketModal').classList.add('open');
@@ -888,7 +896,7 @@
       label === 'المدينة' || label === 'المدينه' ||
       label === 'مدينة السادات' || label === 'مدينه السادات';
   }
-  function ticketMarkup(r) {
+  function ticketMarkup(r, columns = 3) {
     const fields = getTicketFields().map(field => {
       if (field.kind !== 'text' && field.key === 'createdByUserName') return '';
       if (field.kind !== 'text' && !isWeightFieldVisibleByKey(field.key)) return '';
@@ -917,7 +925,7 @@
     const hasHeaderText = ['right', 'center', 'left'].some(side => headerColumns[side].some(label => String(label || '').trim()));
     return '<div class="ticket-paper">' +
       (hasHeaderText ? '<div class="ticket-header-grid">' + headerMarkup + '</div>' : '') +
-      '<div class="ticket-fields-grid">' + fields + '</div></div>';
+      '<div class="ticket-fields-grid" style="--ticket-columns:' + Math.max(1, Math.min(10, Number.parseInt(columns, 10) || 3)) + '">' + fields + '</div></div>';
   }
   function ticketField(label, value) { return '<div class="ticket-field"><small>'+esc(label)+'</small><strong>'+esc(String(value))+'</strong></div>'; }
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -2591,6 +2599,13 @@
   $('closeTicket').addEventListener('click',()=>$('ticketModal').classList.remove('open'));
   $('closeTicket2').addEventListener('click',()=>$('ticketModal').classList.remove('open'));
   $('printTicket').addEventListener('click',printTicketOnly);
+  $('weightColumnsSelect').addEventListener('change', event => setWeightColumns(event.target.value));
+  setWeightColumns(2);
+  $('ticketColumnsSelect').addEventListener('change', event => {
+    const columns = Math.max(1, Math.min(10, Number.parseInt(event.target.value, 10) || 3));
+    const grid = $('ticketContent').querySelector('.ticket-fields-grid');
+    if (grid) grid.style.setProperty('--ticket-columns', String(columns));
+  });
   $('ticketModal').addEventListener('click',e=>{if(e.target===$('ticketModal'))$('ticketModal').classList.remove('open');});
   document.addEventListener('click',e=>{
     const editButton = e.target.closest('[data-edit-record]');
