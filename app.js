@@ -1449,6 +1449,8 @@
   }
 
   function switchView(name) {
+    // The full weighing log is not part of any account's interface.
+    if (name === 'weighings') name = 'dashboard';
     // Operator accounts are intentionally limited to the single operating screen.
     if (activeUser?.role === 'operator' && name !== 'dashboard') name = 'dashboard';
     if (name === 'layout-settings' && activeUser?.role !== 'supervisor') name = activeUser?.role === 'operator' ? 'dashboard' : 'reports';
@@ -2951,15 +2953,20 @@
     document.documentElement.classList.toggle('supervisor-dashboard-only', isSupervisor);
     const supervisorViews = ['dashboard', 'reports', 'user-management', 'customers', 'layout-settings'];
     document.querySelectorAll('.nav-link').forEach(button => {
-      button.hidden = isSupervisor
+      button.hidden = button.dataset.view === 'weighings' || (isSupervisor
         ? !supervisorViews.includes(button.dataset.view)
-        : (isOperator && button.dataset.view !== 'dashboard');
+        : (isOperator && button.dataset.view !== 'dashboard'));
     });
     document.querySelectorAll('.view').forEach(view => {
-      view.hidden = isSupervisor
+      view.hidden = view.id === 'view-weighings' || (isSupervisor
         ? !supervisorViews.includes(view.id.replace('view-', ''))
-        : (isOperator && view.id !== 'view-dashboard');
+        : (isOperator && view.id !== 'view-dashboard'));
     });
+    // Column-count controls are supervisor-only; users retain the fixed defaults.
+    const weightColumnsControl = $('weightColumnsSelect')?.closest('.column-count-control');
+    const ticketColumnsControl = $('ticketColumnsSelect')?.closest('.ticket-columns-control');
+    if (weightColumnsControl) weightColumnsControl.hidden = !isSupervisor;
+    if (ticketColumnsControl) ticketColumnsControl.hidden = !isSupervisor;
     $('supervisorReportControls').hidden = !isSupervisor;
     $('supervisorDatabasePanel').hidden = !isSupervisor;
     $('supervisorAddRecord').hidden = true;
