@@ -277,6 +277,7 @@
                     <option value="avery">Avery Weigh-Tronix — ASCII (عام)</option>
                     <option value="cas">CAS — ASCII (عام)</option>
                     <option value="generic">مؤشر عام — ASCII</option>
+                    <option value="legacy-commport">توافق البرنامج الأصلي — CommPortHandler</option>
                     <option value="yaohua-a9">YAOHUA XK3190-A9 / A9+ — إطار الوزن مع XOR</option>
                     <option value="stx-etx">STX / ETX Framing</option>
                     <option value="raw-stream">Raw ASCII Stream</option>
@@ -289,9 +290,23 @@
                   <label>Stop Bits<select id="serialStopBits"><option value="1" selected>1</option><option value="2">2</option></select></label>
                   <label>Flow Control<select id="serialFlow"><option value="none">None</option><option value="hardware">Hardware (RTS/CTS)</option></select></label>
                 </div>
-                <label>طريقة فصل الرسائل<select id="serialMode"><option value="lines">CR أو LF</option><option value="yaohua-a9">YAOHUA A9 — إطار 12 بايت + XOR</option><option value="stx">STX … ETX</option><option value="continuous">تدفق مستمر / نافذة قراءة</option></select></label>
+                <label>طريقة فصل الرسائل<select id="serialMode"><option value="lines">CR أو LF</option><option value="yaohua-a9">YAOHUA A9 — إطار 12 بايت + XOR</option><option value="stx">STX … ETX</option><option value="continuous">تدفق مستمر / نافذة قراءة</option><option value="comm-port-handler">CommPortHandler — Buffer / Markers</option></select></label>
                 <label>وحدة الوزن الافتراضية<select id="serialUnit"><option value="auto" selected>تلقائي حسب الرسالة</option><option value="kg">kg</option><option value="lb">lb</option><option value="g">g</option><option value="ton">ton</option></select></label>
                 <div class="serial-buttons"><button class="btn btn-primary" id="serialConnect">اتصال يدوي</button><button class="btn btn-outline" id="serialDisconnect" disabled>قطع الاتصال</button></div>
+                <details class="legacy-driver-settings">
+                  <summary>إعدادات التوافق مع برنامج البسكول الأصلي</summary>
+                  <div class="serial-controls">
+                    <label>Scale_String<input id="serialScaleString" type="text" value="9600,n,8,1 kg" placeholder="9600,n,8,1 kg" /></label>
+                    <label>WaitBuffer<input id="serialWaitBuffer" type="number" min="0" max="4096" value="0" /></label>
+                    <label>BeforWeight<input id="serialBeforeWeight" type="text" placeholder="اختياري — بداية قيمة الوزن" /></label>
+                    <label>AfterWeight<input id="serialAfterWeight" type="text" placeholder="اختياري — نهاية قيمة الوزن" /></label>
+                    <label>DigiLen<input id="serialDigits" type="number" min="0" max="16" value="0" /></label>
+                    <label>TimeOut (ms)<input id="serialFrameTimeout" type="number" min="60" max="5000" value="180" /></label>
+                    <label>Interval / طلب القراءة (ms)<input id="serialRequestInterval" type="number" min="100" max="10000" value="500" /></label>
+                    <label>Comm_String / أمر طلب الوزن<input id="serialCommand" type="text" placeholder="اختياري — نص أو HEX: 02 57 0D" /></label>
+                  </div>
+                  <small>تُقرأ الرسائل وفق طول WaitBuffer أو فواصل السطر ومهلة TimeOut. يمكن إرسال أمر المؤشر دوريًا عند الحاجة؛ استخدم HEX: للبايتات الثنائية.</small>
+                </details>
               </div>
             </details>
             <p class="explorer-footnote">USB Serial وUSB-to-RS232 يظهران عادةً كمنفذ COM. أجهزة USB HID المباشرة قد تحتاج تعريفًا أو محلّلًا خاصًا بالشركة.</p>

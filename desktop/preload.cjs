@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('desktopBridge', {
   onExcelSyncStatus: callback => { const listener = (_event, status) => callback(status); ipcRenderer.on('excel:sync-status', listener); return () => ipcRenderer.removeListener('excel:sync-status', listener); },
   listSerialPorts: () => ipcRenderer.invoke('serial:list'),
   openSerialPort: config => ipcRenderer.invoke('serial:open', config),
+  writeSerialData: bytes => ipcRenderer.invoke('serial:write', bytes),
   closeSerialPort: () => ipcRenderer.invoke('serial:close'),
   onSerialData: callback => { const listener = (_event, data) => callback(data); ipcRenderer.on('serial:data', listener); return () => ipcRenderer.removeListener('serial:data', listener); },
   onSerialError: callback => { const listener = (_event, error) => callback(error); ipcRenderer.on('serial:error', listener); return () => ipcRenderer.removeListener('serial:error', listener); },

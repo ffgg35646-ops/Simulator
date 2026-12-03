@@ -734,6 +734,12 @@ ipcMain.handle('serial:open', async (_event, config) => {
   port.on('close', () => { mainWindow?.webContents.send('serial:closed'); if (serialDevice === port) serialDevice = null; });
   return { connected: true, path: portPath };
 });
+ipcMain.handle('serial:write', async (_event, bytes) => {
+  if (!serialDevice?.isOpen) throw new Error('لا يوجد اتصال تسلسلي نشط لإرسال الأمر.');
+  const payload = Array.isArray(bytes) ? Buffer.from(bytes.map(value => Number(value) & 0xff)) : Buffer.from(String(bytes ?? ''), 'utf8');
+  await new Promise((resolve, reject) => serialDevice.write(payload, error => error ? reject(error) : resolve()));
+  return true;
+});
 ipcMain.handle('serial:close', async () => {
   if (serialDevice?.isOpen) await new Promise(resolve => serialDevice.close(() => resolve()));
   serialDevice = null;

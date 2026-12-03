@@ -52,6 +52,11 @@
   let serialReader = null;
   let serialReading = false;
   let desktopSerialBuffer = '';
+  let legacySerialBuffer = '';
+  let legacySerialFlushTimer = null;
+  let autoScanFlushTimer = null;
+  let serialRequestTimer = null;
+  let serialRequestBusy = false;
   let autoScanBuffer = '';
   let autoScanReadings = [];
   let autoScanDetected = null;
@@ -1440,6 +1445,214 @@
     else if (unit === 'ton') value *= 1000;
     return value;
   }
+
+  // Compatibility layer for the original CommPortHandler.ocx settings.
+  // The old application exposed Settings, WaitBuffer, WeightUnit, DigiLen,
+  // BeforWeight, AfterWeight, TimeOut, Getdata and GetWeight.
+  function parseCommPortScaleString(value) {
+    const raw = String(value || '').trim();
+    const match = raw.match(/(\d{2,6})\s*,\s*([NEOSM])\s*,\s*([5-8])\s*,\s*([12])/i);
+    if (!match) return null;
+    const parityMap = { n: 'none', e: 'even', o: 'odd', m: 'mark', s: 'space' };
+    const unitMatch = raw.match(/\b(kg|kgs|g|gram|lb|lbs|ton)\b/i);
+    return {
+      baudRate: Number(match[1]),
+      parity: parityMap[match[2].toLowerCase()] || 'none',
+      dataBits: Number(match[3]),
+      stopBits: Number(match[4]),
+      unit: unitMatch ? unitMatch[1].toLowerCase() : null
+    };
+  }
+
+  function applyCommPortScaleString() {
+    const parsed = parseCommPortScaleString($('serialScaleString')?.value);
+    if (!parsed) {
+      if ($('serialState')) $('serialState').textContent = 'صيغة Scale_String غير صحيحة. استخدم مثلًا 9600,n,8,1 kg';
+      return false;
+    }
+    $('serialBaud').value = String(parsed.baudRate);
+    $('serialDataBits').value = String(parsed.dataBits);
+    $('serialParity').value = parsed.parity;
+    $('serialStopBits').value = String(parsed.stopBits);
+    if (parsed.unit) $('serialUnit').value = parsed.unit;
+    $('protocolProfile').value = 'legacy-commport';
+    $('serialMode').value = 'comm-port-handler';
+    return true;
+  }
+
+  function getCommPortHandlerOptions() {
+    return {
+      waitBuffer: Math.max(0, Number.parseInt($('serialWaitBuffer')?.value || '0', 10) || 0),
+      beforeWeight: String($('serialBeforeWeight')?.value || ''),
+      afterWeight: String($('serialAfterWeight')?.value || ''),
+      timeoutMs: Math.max(60, Math.min(5000, Number.parseInt($('serialFrameTimeout')?.value || '180', 10) || 180)),
+      requestIntervalMs: Math.max(100, Math.min(10000, Number.parseInt($('serialRequestInterval')?.value || '500', 10) || 500))
+    };
+  }
+
+  function parseCommPortHandlerFrame(frame) {
+    let payload = String(frame || '')
+      .replace(/\u0000/g, '')
+      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ' ')
+      .trim();
+    if (!payload) return null;
+    const options = getCommPortHandlerOptions();
+    if (options.beforeWeight) {
+      const index = payload.indexOf(options.beforeWeight);
+      if (index < 0) return null;
+      payload = payload.slice(index + options.beforeWeight.length);
+    }
+    if (options.afterWeight) {
+      const index = payload.indexOf(options.afterWeight);
+      if (index < 0) return null;
+      payload = payload.slice(0, index);
+    }
+    return parseSerialWeight(payload);
+  }
+
+  function processCommPortHandlerFrame(frame, isAutoScan = false) {
+    const value = parseCommPortHandlerFrame(frame);
+    if (value === null || !Number.isFinite(value) || value < 0 || value > CAPACITY) return false;
+    if (isAutoScan) addAutoScanReading(value, 'legacy-commport', 'comm-port-handler');
+    else applySerialValue(value);
+    return true;
+  }
+
+  function flushAutoScanPendingFrame() {
+    if (autoScanFlushTimer) clearTimeout(autoScanFlushTimer);
+    autoScanFlushTimer = null;
+    const frame = autoScanBuffer;
+    autoScanBuffer = '';
+    if (frame) processCommPortHandlerFrame(frame, true);
+  }
+
+  function consumeCommPortHandlerData(data, isAutoScan = false) {
+    const incoming = String(data || '');
+    const waitBuffer = getCommPortHandlerOptions().waitBuffer;
+    if (isAutoScan) {
+      autoScanBuffer += incoming;
+      if (waitBuffer > 0) {
+        while (autoScanBuffer.length >= waitBuffer) {
+          const frame = autoScanBuffer.slice(0, waitBuffer);
+          autoScanBuffer = autoScanBuffer.slice(waitBuffer);
+          processCommPortHandlerFrame(frame, true);
+        }
+      } else {
+        const lines = autoScanBuffer.split(/[\r\n]+/);
+        autoScanBuffer = lines.pop() || '';
+        lines.filter(Boolean).forEach(line => processCommPortHandlerFrame(line, true));
+        if (autoScanBuffer) {
+          if (autoScanFlushTimer) clearTimeout(autoScanFlushTimer);
+          autoScanFlushTimer = setTimeout(flushAutoScanPendingFrame, 140);
+        }
+      }
+      return;
+    }
+
+    legacySerialBuffer += incoming;
+    if (waitBuffer > 0) {
+      while (legacySerialBuffer.length >= waitBuffer) {
+        const frame = legacySerialBuffer.slice(0, waitBuffer);
+        legacySerialBuffer = legacySerialBuffer.slice(waitBuffer);
+        processCommPortHandlerFrame(frame, false);
+      }
+      return;
+    }
+
+    const lines = legacySerialBuffer.split(/[\r\n]+/);
+    legacySerialBuffer = lines.pop() || '';
+    lines.filter(Boolean).forEach(line => processCommPortHandlerFrame(line, false));
+    const afterMarker = getCommPortHandlerOptions().afterWeight;
+    if (afterMarker && legacySerialBuffer.includes(afterMarker)) {
+      processCommPortHandlerFrame(legacySerialBuffer, false);
+      legacySerialBuffer = '';
+    } else if (legacySerialBuffer) {
+      if (legacySerialFlushTimer) clearTimeout(legacySerialFlushTimer);
+      legacySerialFlushTimer = setTimeout(() => {
+        const frame = legacySerialBuffer;
+        legacySerialBuffer = '';
+        legacySerialFlushTimer = null;
+        if (frame) processCommPortHandlerFrame(frame, false);
+      }, getCommPortHandlerOptions().timeoutMs);
+    }
+  }
+
+  function decodeCommPortCommand(value) {
+    const raw = String(value || '');
+    if (!raw.trim()) return [];
+    if (/^HEX:/i.test(raw.trim())) {
+      const hex = raw.trim().replace(/^HEX:/i, '').replace(/[^0-9a-f]/gi, '');
+      if (!hex || hex.length % 2) throw new Error('أمر HEX يجب أن يحتوي على أزواج بايتات كاملة.');
+      return hex.match(/.{2}/g).map(pair => parseInt(pair, 16));
+    }
+    const unescaped = raw
+      .replace(/\\r/g, '\r')
+      .replace(/\\n/g, '\n')
+      .replace(/\\t/g, '\t')
+      .replace(/\\0/g, '\0');
+    return Array.from(new TextEncoder().encode(unescaped));
+  }
+
+  async function sendCommPortRequest() {
+    if (!desktop || !serialPort?.desktop || serialRequestBusy || !window.desktopBridge?.writeSerialData) return;
+    const command = decodeCommPortCommand($('serialCommand')?.value);
+    if (!command.length) return;
+    serialRequestBusy = true;
+    try {
+      await window.desktopBridge.writeSerialData(command);
+    } catch (error) {
+      $('serialState').textContent = 'تعذر إرسال أمر طلب الوزن: ' + (error?.message || String(error));
+    } finally {
+      serialRequestBusy = false;
+    }
+  }
+
+  function stopCommPortRequestPolling() {
+    if (serialRequestTimer) clearInterval(serialRequestTimer);
+    serialRequestTimer = null;
+    serialRequestBusy = false;
+  }
+
+  function startCommPortRequestPolling() {
+    stopCommPortRequestPolling();
+    if (!desktop || !String($('serialCommand')?.value || '').trim()) return;
+    const interval = getCommPortHandlerOptions().requestIntervalMs;
+    sendCommPortRequest();
+    serialRequestTimer = setInterval(sendCommPortRequest, interval);
+  }
+
+  function loadCommPortHandlerSettings() {
+    const saved = settings.serialConnection || {};
+    const fields = {
+      serialScaleString: 'scaleString',
+      serialWaitBuffer: 'waitBuffer',
+      serialBeforeWeight: 'beforeWeight',
+      serialAfterWeight: 'afterWeight',
+      serialDigits: 'digits',
+      serialFrameTimeout: 'timeoutMs',
+      serialRequestInterval: 'requestIntervalMs',
+      serialCommand: 'command'
+    };
+    Object.entries(fields).forEach(([id, key]) => {
+      const input = $(id);
+      if (input && saved[key] !== undefined && saved[key] !== null) input.value = String(saved[key]);
+    });
+  }
+
+  function saveCommPortHandlerSettings() {
+    settings.serialConnection = {
+      scaleString: $('serialScaleString')?.value || '9600,n,8,1 kg',
+      waitBuffer: $('serialWaitBuffer')?.value || '0',
+      beforeWeight: $('serialBeforeWeight')?.value || '',
+      afterWeight: $('serialAfterWeight')?.value || '',
+      digits: $('serialDigits')?.value || '0',
+      timeoutMs: $('serialFrameTimeout')?.value || '180',
+      requestIntervalMs: $('serialRequestInterval')?.value || '500',
+      command: $('serialCommand')?.value || ''
+    };
+    writeJSON(SETTINGS_KEY, settings);
+  }
+
   function parseYaohuaA9Frame(frame) {
     const bytes = Array.from(String(frame || ''), ch => ch.charCodeAt(0) & 0xff);
     // XK3190-A9+ continuous mode: STX, sign, six ASCII digits, decimal position,
@@ -1495,17 +1708,16 @@
   function inspectAutoScanLine(line) {
     const clean = String(line || '').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, ' ').trim();
     if (!clean) return;
-    const value = parseSerialWeight(clean);
-    if (value !== null) addAutoScanReading(value, 'generic', 'lines');
+    processCommPortHandlerFrame(clean, true);
   }
 
   function consumeAutoScanData(data) {
     const incoming = String(data || '');
     const stx = String.fromCharCode(0x02);
     const etx = String.fromCharCode(0x03);
-    if (!autoScanBuffer.includes(stx) && !incoming.includes(stx) && !incoming.includes(etx) && !/[\r\n]/.test(incoming)) {
-      const chunkValue = parseSerialWeight(incoming);
-      if (chunkValue !== null) addAutoScanReading(chunkValue, 'generic', 'continuous');
+    if (!autoScanBuffer.includes(stx) && !incoming.includes(stx) && !incoming.includes(etx)) {
+      consumeCommPortHandlerData(incoming, true);
+      return;
     }
     autoScanBuffer += incoming;
 
@@ -1555,6 +1767,8 @@
     setStability(true);
     serialPort = { desktop: true, path: port.path, auto: true };
     serialReading = true;
+    legacySerialBuffer = '';
+    startCommPortRequestPolling();
     $('serialConnect').disabled = true;
     $('serialDisconnect').disabled = false;
     $('sidebarDeviceStatus').textContent = 'تم التعرف على الميزان تلقائيًا';
@@ -1598,6 +1812,7 @@
             await window.desktopBridge.closeSerialPort();
             await window.desktopBridge.openSerialPort({ path: port.path, ...config });
             serialPort = { desktop: true, path: port.path, autoPending: true };
+            startCommPortRequestPolling();
             const waitMs = index < 5 ? 2400 : 1600;
             const deadline = Date.now() + waitMs;
             while (Date.now() < deadline && !autoScanDetected && autoDetectionEnabled) {
@@ -1614,6 +1829,7 @@
           } catch (error) {
             lastError = error?.message || String(error);
           }
+          stopCommPortRequestPolling();
           try { await window.desktopBridge.closeSerialPort(); } catch (error) { lastError = error?.message || String(error); }
           serialPort = null;
         }
@@ -1648,6 +1864,10 @@
     return true;
   }
   function consumeDesktopSerialData(data) {
+    if ($('serialMode').value === 'comm-port-handler') {
+      consumeCommPortHandlerData(data, false);
+      return;
+    }
     if ($('serialMode').value === 'continuous' && !/[\r\n\x02\x03]/.test(String(data || ''))) {
       const directValue = parseSerialWeight(data);
       if (directValue !== null) applySerialValue(directValue);
@@ -1676,6 +1896,9 @@
         autoDetectionEnabled = false;
         const selectedPath = $('serialDevice').value;
         if (!selectedPath) { showToast('اختر منفذ COM أولاً'); return; }
+        if ($('protocolProfile').value === 'legacy-commport' || $('serialMode').value === 'comm-port-handler') {
+          if (!applyCommPortScaleString()) return;
+        }
         deviceExplorerCurrentConfig = {
           path: selectedPath,
           baudRate: Number($('serialBaud').value),
@@ -1688,6 +1911,8 @@
         serialPort = { desktop: true, path: selectedPath };
         serialReading = true;
         desktopSerialBuffer = '';
+        legacySerialBuffer = '';
+        startCommPortRequestPolling();
         $('serialState').textContent = 'متصل بالمنفذ ' + selectedPath + ' — في انتظار بيانات الميزان';
         $('serialConnect').disabled = true;
         $('serialDisconnect').disabled = false;
@@ -1762,7 +1987,9 @@
           try { base64 = btoa(bytes.map(byte => String.fromCharCode(byte)).join('')); } catch {}
           recordDeviceExplorerData({ text: incoming, byteLength: bytes.length, hex: bytes.map(byte => byte.toString(16).padStart(2, '0')).join(''), base64 });
           buffer += incoming;
-          if ($('protocolProfile').value === 'yaohua-a9') {
+          if ($('serialMode').value === 'comm-port-handler') {
+            consumeCommPortHandlerData(incoming, false);
+          } else if ($('protocolProfile').value === 'yaohua-a9') {
             const extracted = extractYaohuaA9Frames(buffer);
             buffer = extracted.rest;
             for (const frame of extracted.frames) applySerialValue(parseYaohuaA9Frame(frame));
@@ -1784,6 +2011,13 @@
   async function disconnectSerial() {
     autoDetectionEnabled = false;
     serialReading = false;
+    stopCommPortRequestPolling();
+    if (legacySerialFlushTimer) clearTimeout(legacySerialFlushTimer);
+    if (autoScanFlushTimer) clearTimeout(autoScanFlushTimer);
+    legacySerialFlushTimer = null;
+    autoScanFlushTimer = null;
+    legacySerialBuffer = '';
+    autoScanBuffer = '';
     if (desktop && serialPort?.desktop) {
       try { await window.desktopBridge.closeSerialPort(); } catch {}
       serialPort = null;
@@ -2408,10 +2642,22 @@
         $('serialFlow').value = 'none';
         $('serialUnit').value = 'kg';
         $('serialState').textContent = 'ملف YAOHUA جاهز. تأكد أن المؤشر مضبوط على tF=0 (إرسال مستمر) ونفس سرعة Baud.';
+      } else if (profile === 'legacy-commport') {
+        $('serialMode').value = 'comm-port-handler';
+        applyCommPortScaleString();
+        $('serialState').textContent = 'وضع التوافق مع CommPortHandler: سيتم تطبيق Scale_String وWaitBuffer وعلامات الوزن.';
       } else if (profile === 'stx-etx') $('serialMode').value = 'stx';
       else if (profile === 'raw-stream') $('serialMode').value = 'continuous';
       else if (['rice-continuous','rice-demand','mettler','avery','cas','generic'].includes(profile)) $('serialMode').value = 'lines';
     });
+  loadCommPortHandlerSettings();
+  ['serialScaleString', 'serialWaitBuffer', 'serialBeforeWeight', 'serialAfterWeight', 'serialDigits', 'serialFrameTimeout', 'serialRequestInterval', 'serialCommand'].forEach(id => {
+    $(id)?.addEventListener('change', saveCommPortHandlerSettings);
+  });
+  $('serialScaleString')?.addEventListener('blur', () => {
+    if ($('protocolProfile').value === 'legacy-commport') applyCommPortScaleString();
+  });
+
   if (desktop) {
     const refreshPorts = async (force = false) => {
       try {
@@ -2489,6 +2735,7 @@
     });
     window.desktopBridge.onSerialClosed(() => {
       if (autoScanAttemptActive) return;
+      stopCommPortRequestPolling();
       serialPort = null;
       serialReading = false;
       if ($('weightMode').value !== 'manual') activeWeightSource = 'waiting';
