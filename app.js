@@ -2968,6 +2968,9 @@
     if (weightColumnsControl) weightColumnsControl.hidden = !isSupervisor;
     if (ticketColumnsControl) ticketColumnsControl.hidden = !isSupervisor;
     document.querySelectorAll('[data-go="weighings"]').forEach(button => { button.hidden = !isSupervisor; });
+    // Hide the recent weighing-history preview from every non-supervisor account.
+    const recentWeighingLog = document.querySelector('.recent-panel');
+    if (recentWeighingLog) recentWeighingLog.hidden = !isSupervisor;
     $('supervisorReportControls').hidden = !isSupervisor;
     $('supervisorDatabasePanel').hidden = !isSupervisor;
     $('supervisorAddRecord').hidden = true;
