@@ -175,6 +175,13 @@
       field.id === 'trailer' ? 'trailer-number-field' : '';
     return '<label' + (labelClass ? ' class="' + labelClass + '"' : '') + '>' + esc(field.label) + control + '</label>';
   }
+  function setWeightColumns(value) {
+    const columns = Math.max(2, Math.min(10, Number.parseInt(value, 10) || 2));
+    const host = $('ticketDetailsFields');
+    if (host) host.style.setProperty('--weight-columns', String(columns));
+    const select = $('weightColumnsSelect');
+    if (select && select.value !== String(columns)) select.value = String(columns);
+  }
   function renderConfiguredWeightForms(supervisorRecord = null) {
     const fields = getWeightFields().filter(field => field.enabled !== false && !field.system);
     const main = $('ticketDetailsFields');
@@ -397,12 +404,33 @@
     items.splice(target, 0, item);
     return true;
   }
-  function showLayoutTab(tab) {
-    const weightActive = tab !== 'ticket';
-    $('weightLayoutPanel').hidden = !weightActive;
-    $('ticketLayoutPanel').hidden = weightActive;
-    document.querySelectorAll('[data-layout-tab]').forEach(button => {
-      button.classList.toggle('active', button.dataset.layoutTab === (weightActive ? 'weight' : 'ticket'));
+  let layoutEditMode = 'weight';
+  function syncWeightFieldsToTicket() {
+    const weightFields = getWeightFields();
+    const weightKeys = new Set(weightFields.map(field => field.key));
+    const ticketFields = getTicketFields();
+    settings.ticketFields = ticketFields.filter(field =>
+      field.kind === 'text' || !weightKeys.has(field.key) ||
+      weightFields.some(weightField => weightField.key === field.key && weightField.enabled !== false)
+    );
+    weightFields.filter(field => field.enabled !== false).forEach(field => {
+      if (settings.ticketFields.some(ticketField => ticketField.kind !== 'text' && ticketField.key === field.key)) return;
+      const ticketField = { id: 'ticket_' + field.key, kind: 'field', key: field.key, label: field.label };
+      const netIndex = settings.ticketFields.findIndex(item => item.kind !== 'text' && item.key === 'netWeight');
+      settings.ticketFields.splice(netIndex >= 0 && field.key !== 'netWeight' ? netIndex : settings.ticketFields.length, 0, ticketField);
+    });
+  }
+  function showLayoutMode(mode, syncFields = false) {
+    layoutEditMode = mode === 'both' ? 'both' : 'weight';
+    if (layoutEditMode === 'both' && syncFields) {
+      syncWeightFieldsToTicket();
+      writeJSON(SETTINGS_KEY, settings);
+      renderLayoutEditors();
+    }
+    $('weightLayoutPanel').hidden = false;
+    $('ticketLayoutPanel').hidden = layoutEditMode !== 'both';
+    document.querySelectorAll('[data-layout-mode]').forEach(button => {
+      button.classList.toggle('active', button.dataset.layoutMode === layoutEditMode);
     });
   }
   function addWeightField() {
@@ -418,19 +446,20 @@
     const newField = { id, key: id, label, placeholder: label, type, enabled: true, builtin: false };
     getWeightFields().push(newField);
 
-    // Keep previously-added custom fields before net weight, and insert this field
-    // immediately after the other custom fields so net weight remains the final ticket field.
-    moveCustomTicketFieldsBeforeNet();
-    const ticketFields = getTicketFields();
-    if (!ticketFields.some(field => field.kind !== 'text' && field.key === id)) {
-      const netIndex = ticketFields.findIndex(field =>
-        field.kind !== 'text' && field.key === 'netWeight'
-      );
-      const insertAt = netIndex >= 0 ? netIndex : ticketFields.length;
-      ticketFields.splice(insertAt, 0, { id: 'ticket_' + id, kind: 'field', key: id, label });
+    if (layoutEditMode === 'both') {
+      const ticketFields = getTicketFields();
+      if (!ticketFields.some(field => field.kind !== 'text' && field.key === id)) {
+        const netIndex = ticketFields.findIndex(field =>
+          field.kind !== 'text' && field.key === 'netWeight'
+        );
+        const insertAt = netIndex >= 0 ? netIndex : ticketFields.length;
+        ticketFields.splice(insertAt, 0, { id: 'ticket_' + id, kind: 'field', key: id, label });
+      }
     }
     $('newWeightFieldName').value = '';
-    persistLayoutSettings('تمت إضافة الخانة إلى الوزن والبون تلقائيًا');
+    persistLayoutSettings(layoutEditMode === 'both'
+      ? 'تمت إضافة الخانة إلى الوزن والبون'
+      : 'تمت إضافة الخانة إلى الوزن فقط');
   }
   function addTicketField() {
     const key = $('ticketAddFieldSelect').value;
@@ -446,7 +475,7 @@
     if (!option) return;
     getTicketFields().push({ id: 'ticket_' + key, kind: 'field', key, label: option.label });
     persistLayoutSettings('تمت إضافة الخانة إلى البون');
-    showLayoutTab('ticket');
+    showLayoutMode('both');
   }
   function addTicketStaticText() {
     const value = $('newTicketStaticText').value.trim();
@@ -458,7 +487,7 @@
     getTicketFields().push({ id: 'ticket_text_' + Math.random().toString(36).slice(2, 8), kind: 'text', label: value });
     $('newTicketStaticText').value = '';
     persistLayoutSettings('تمت إضافة النص إلى البون');
-    showLayoutTab('ticket');
+    showLayoutMode('both');
   }
   function handleLayoutEditorClick(event) {
     const headerDelete = event.target.closest('[data-ticket-header-delete]');
@@ -468,7 +497,7 @@
       if (['right', 'center', 'left'].includes(column) && Number.isInteger(index) && index >= 0 && index < 3) {
         getTicketHeaderColumns()[column][index] = '';
         persistLayoutSettings('تم حذف السطر من رأس البون');
-        showLayoutTab('ticket');
+        showLayoutMode('both');
       }
       return;
     }
@@ -488,7 +517,7 @@
     if (ticketDelete) {
       settings.ticketFields = getTicketFields().filter(field => field.id !== ticketDelete.dataset.ticketDelete);
       persistLayoutSettings('تم حذف الخانة من البون فقط');
-      showLayoutTab('ticket');
+      showLayoutMode('both');
     }
   }
 
@@ -837,7 +866,10 @@
 
   function openTicket(record) {
     activeRecord = record;
-    $('ticketContent').innerHTML = ticketMarkup(record);
+    const ticketColumns = Math.max(1, Math.min(10, Number.parseInt($('ticketColumnsSelect')?.value, 10) || 3));
+    $('ticketContent').innerHTML = ticketMarkup(record, ticketColumns);
+    // Ticket printing is available to both operator and supervisor accounts.
+    $('printTicket').hidden = !['operator', 'supervisor'].includes(activeUser?.role);
     $('ticketModal').classList.add('open');
   }
 
@@ -864,7 +896,7 @@
       label === 'المدينة' || label === 'المدينه' ||
       label === 'مدينة السادات' || label === 'مدينه السادات';
   }
-  function ticketMarkup(r) {
+  function ticketMarkup(r, columns = 3) {
     const fields = getTicketFields().map(field => {
       if (field.kind !== 'text' && field.key === 'createdByUserName') return '';
       if (field.kind !== 'text' && !isWeightFieldVisibleByKey(field.key)) return '';
@@ -893,7 +925,7 @@
     const hasHeaderText = ['right', 'center', 'left'].some(side => headerColumns[side].some(label => String(label || '').trim()));
     return '<div class="ticket-paper">' +
       (hasHeaderText ? '<div class="ticket-header-grid">' + headerMarkup + '</div>' : '') +
-      '<div class="ticket-fields-grid">' + fields + '</div></div>';
+      '<div class="ticket-fields-grid" style="--ticket-columns:' + Math.max(1, Math.min(10, Number.parseInt(columns, 10) || 3)) + '">' + fields + '</div></div>';
   }
   function ticketField(label, value) { return '<div class="ticket-field"><small>'+esc(label)+'</small><strong>'+esc(String(value))+'</strong></div>'; }
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -2185,9 +2217,10 @@
 
   renderConfiguredWeightForms();
   renderLayoutEditors();
-  document.querySelectorAll('[data-layout-tab]').forEach(button => {
-    button.addEventListener('click', () => showLayoutTab(button.dataset.layoutTab));
+  document.querySelectorAll('[data-layout-mode]').forEach(button => {
+    button.addEventListener('click', () => showLayoutMode(button.dataset.layoutMode, true));
   });
+  showLayoutMode('weight');
   $('addWeightFieldButton').addEventListener('click', addWeightField);
   $('addTicketFieldButton').addEventListener('click', addTicketField);
   $('addTicketStaticTextButton').addEventListener('click', addTicketStaticText);
@@ -2224,7 +2257,7 @@
     if (ticketPosition) {
       moveItemToPosition(getTicketFields(), ticketPosition.dataset.ticketPosition, ticketPosition.value, 1);
       persistLayoutSettings('تم تحديث ترتيب خانات البون');
-      showLayoutTab('ticket');
+      showLayoutMode('both');
       return;
     }
     const weightLabel = event.target.closest('[data-weight-label]');
@@ -2245,6 +2278,7 @@
     if (weightEnabled) {
       const field = getWeightFields().find(item => item.id === weightEnabled.dataset.weightEnabled);
       if (field) field.enabled = weightEnabled.checked;
+      if (layoutEditMode === 'both') syncWeightFieldsToTicket();
       persistLayoutSettings('تم تحديث ظهور خانة الوزن');
       return;
     }
@@ -2256,7 +2290,7 @@
         getTicketHeaderColumns()[column][index] = ticketHeaderLabel.value.trim().slice(0, 100);
       }
       persistLayoutSettings('تم حفظ رأس البون');
-      showLayoutTab('ticket');
+      showLayoutMode('both');
       return;
     }
     const ticketLabel = event.target.closest('[data-ticket-label]');
@@ -2267,7 +2301,7 @@
         if (field.kind !== 'text') field.labelCustomized = true;
       }
       persistLayoutSettings('تم حفظ اسم خانة البون');
-      showLayoutTab('ticket');
+      showLayoutMode('both');
       return;
     }
   });
@@ -2565,6 +2599,13 @@
   $('closeTicket').addEventListener('click',()=>$('ticketModal').classList.remove('open'));
   $('closeTicket2').addEventListener('click',()=>$('ticketModal').classList.remove('open'));
   $('printTicket').addEventListener('click',printTicketOnly);
+  $('weightColumnsSelect').addEventListener('change', event => setWeightColumns(event.target.value));
+  setWeightColumns(2);
+  $('ticketColumnsSelect').addEventListener('change', event => {
+    const columns = Math.max(1, Math.min(10, Number.parseInt(event.target.value, 10) || 3));
+    const grid = $('ticketContent').querySelector('.ticket-fields-grid');
+    if (grid) grid.style.setProperty('--ticket-columns', String(columns));
+  });
   $('ticketModal').addEventListener('click',e=>{if(e.target===$('ticketModal'))$('ticketModal').classList.remove('open');});
   document.addEventListener('click',e=>{
     const editButton = e.target.closest('[data-edit-record]');
@@ -2906,6 +2947,7 @@
         : (isOperator && view.id !== 'view-dashboard');
     });
     $('supervisorReportControls').hidden = !isSupervisor;
+    $('supervisorDatabasePanel').hidden = !isSupervisor;
     $('supervisorAddRecord').hidden = true;
     $('supervisorAddUser').hidden = !isSupervisor;
     $('accountSettingsButton').hidden = !isSupervisor;
