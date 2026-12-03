@@ -398,8 +398,28 @@
     return true;
   }
   let layoutEditMode = 'weight';
+  function syncWeightFieldsToTicket() {
+    const weightFields = getWeightFields();
+    const weightKeys = new Set(weightFields.map(field => field.key));
+    const ticketFields = getTicketFields();
+    settings.ticketFields = ticketFields.filter(field =>
+      field.kind === 'text' || !weightKeys.has(field.key) ||
+      weightFields.some(weightField => weightField.key === field.key && weightField.enabled !== false)
+    );
+    weightFields.filter(field => field.enabled !== false).forEach(field => {
+      if (settings.ticketFields.some(ticketField => ticketField.kind !== 'text' && ticketField.key === field.key)) return;
+      const ticketField = { id: 'ticket_' + field.key, kind: 'field', key: field.key, label: field.label };
+      const netIndex = settings.ticketFields.findIndex(item => item.kind !== 'text' && item.key === 'netWeight');
+      settings.ticketFields.splice(netIndex >= 0 && field.key !== 'netWeight' ? netIndex : settings.ticketFields.length, 0, ticketField);
+    });
+  }
   function showLayoutMode(mode) {
     layoutEditMode = mode === 'both' ? 'both' : 'weight';
+    if (layoutEditMode === 'both') {
+      syncWeightFieldsToTicket();
+      writeJSON(SETTINGS_KEY, settings);
+      renderLayoutEditors();
+    }
     $('weightLayoutPanel').hidden = false;
     $('ticketLayoutPanel').hidden = layoutEditMode !== 'both';
     document.querySelectorAll('[data-layout-mode]').forEach(button => {
@@ -2250,6 +2270,7 @@
     if (weightEnabled) {
       const field = getWeightFields().find(item => item.id === weightEnabled.dataset.weightEnabled);
       if (field) field.enabled = weightEnabled.checked;
+      if (layoutEditMode === 'both') syncWeightFieldsToTicket();
       persistLayoutSettings('تم تحديث ظهور خانة الوزن');
       return;
     }
