@@ -1464,5 +1464,6 @@ html.operator-dashboard-only #view-dashboard .recent-panel table {
 #ticketDetailsFields.form-grid{grid-template-columns:repeat(var(--weight-columns,2),minmax(0,1fr))!important}
 .ticket-fields-grid{grid-template-columns:repeat(var(--ticket-columns,3),minmax(0,1fr))!important}
 @media(max-width:760px){.ticket-fields-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
-@media(max-width:560px){#ticketDetailsFields.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.capture-title{align-items:flex-start;flex-wrap:wrap}.column-count-control{font-size:9px}}
+@media(max-width:760px){.ticket-columns-control{display:none}}
+@media(max-width:560px){.capture-title{align-items:flex-start;flex-wrap:wrap}.column-count-control{font-size:9px}}
 @media(max-width:480px){.ticket-fields-grid{grid-template-columns:1fr!important}}
