@@ -133,7 +133,7 @@
               <label class="weight-mode-label">مصدر قراءة الوزن المباشر<select id="weightMode"><option value="auto" selected>تلقائي — من الميزان المتصل</option><option value="manual">يدوي — أدخل الوزنتين بالأسفل</option></select></label>
             </div>
             <div class="capture-area">
-              <div class="capture-title"><div><strong>بيانات العملية</strong><small id="captureHelp">أدخل بيانات العميل والسيارة والوزنتين ثم اضغط حفظ لإصدار البون</small></div></div>
+              <div class="capture-title"><div><strong>بيانات العملية</strong><small id="captureHelp">أدخل بيانات العميل والسيارة والوزنتين ثم اضغط حفظ لإصدار البون</small></div><label class="column-count-control" for="weightColumnsSelect">عدد الأعمدة<select id="weightColumnsSelect"><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label></div>
               <div class="form-grid" id="ticketDetailsFields"></div>
               <div class="weigh-captures">
                 <div class="capture-box net-box" id="netCaptureBox" hidden><span>صافي الحمولة المتوقع</span><strong id="netWeight">—</strong><small>الفرق بين الوزنتين</small></div>
@@ -421,7 +421,7 @@
     </main>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <div class="modal-backdrop" id="ticketModal"><div class="ticket-modal"><div class="modal-heading"><h3>تذكرة وزن</h3><button id="closeTicket" aria-label="إغلاق">×</button></div><div id="ticketContent"></div><div class="modal-actions"><button class="btn btn-primary" id="printTicket">طباعة التذكرة</button><button class="btn btn-outline" id="closeTicket2">إغلاق</button></div></div></div>
+  <div class="modal-backdrop" id="ticketModal"><div class="ticket-modal"><div class="modal-heading"><div class="ticket-modal-heading-main"><h3>تذكرة وزن</h3><label class="column-count-control ticket-columns-control" for="ticketColumnsSelect">عدد الأعمدة<select id="ticketColumnsSelect"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label></div><button id="closeTicket" aria-label="إغلاق">×</button></div><div id="ticketContent"></div><div class="modal-actions"><button class="btn btn-primary" id="printTicket">طباعة التذكرة</button><button class="btn btn-outline" id="closeTicket2">إغلاق</button></div></div></div>
 
   <div class="modal-backdrop" id="accountSettingsModal">
     <section class="account-settings-card" role="dialog" aria-modal="true" aria-labelledby="accountSettingsTitle">
