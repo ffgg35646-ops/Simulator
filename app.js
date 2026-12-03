@@ -1497,6 +1497,9 @@
       .trim();
     if (!payload) return null;
     const options = getCommPortHandlerOptions();
+    const digiLen = Math.max(0, Number.parseInt($('serialDigits')?.value || '0', 10) || 0);
+    const numericToken = payload.match(/[-+]?\\d+(?:[.,]\\d+)?/);
+    if (digiLen > 0 && numericToken && numericToken[0].replace(/\\D/g, '').length < digiLen) return null;
     if (options.beforeWeight) {
       const index = payload.indexOf(options.beforeWeight);
       if (index < 0) return null;
@@ -1543,7 +1546,7 @@
         lines.filter(Boolean).forEach(line => processCommPortHandlerFrame(line, true));
         if (autoScanBuffer) {
           if (autoScanFlushTimer) clearTimeout(autoScanFlushTimer);
-          autoScanFlushTimer = setTimeout(flushAutoScanPendingFrame, 140);
+          autoScanFlushTimer = setTimeout(flushAutoScanPendingFrame, getCommPortHandlerOptions().timeoutMs);
         }
       }
       return;
@@ -1595,10 +1598,10 @@
 
   async function sendCommPortRequest() {
     if (!desktop || !serialPort?.desktop || serialRequestBusy || !window.desktopBridge?.writeSerialData) return;
-    const command = decodeCommPortCommand($('serialCommand')?.value);
-    if (!command.length) return;
     serialRequestBusy = true;
     try {
+      const command = decodeCommPortCommand($('serialCommand')?.value);
+      if (!command.length) return;
       await window.desktopBridge.writeSerialData(command);
     } catch (error) {
       $('serialState').textContent = 'تعذر إرسال أمر طلب الوزن: ' + (error?.message || String(error));
@@ -1759,7 +1762,8 @@
     $('serialFlow').value = 'none';
     $('protocolProfile').value = detected.profile;
     $('serialMode').value = detected.mode;
-    $('serialUnit').value = 'auto';
+    const configuredUnit = parseCommPortScaleString($('serialScaleString')?.value)?.unit;
+    $('serialUnit').value = configuredUnit || 'auto';
     $('weightMode').value = 'auto';
     activeWeightSource = 'serial';
     rawScaleWeight = detected.value;
@@ -1780,8 +1784,10 @@
   async function autoDetectSerialPorts(ports) {
     if (autoScanRunning || !autoDetectionEnabled || $('weightMode').value === 'manual' || serialPort) return;
     autoScanRunning = true;
+    const preferredScaleSettings = parseCommPortScaleString($('serialScaleString')?.value);
     const commonBauds = [9600, 4800, 19200, 2400, 1200, 38400, 57600, 115200, 600, 300, 230400];
     const configs = commonBauds.map(baudRate => ({ baudRate, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' }));
+    if (preferredScaleSettings) configs.unshift({ ...preferredScaleSettings, flowControl: 'none' });
     for (const baudRate of [9600, 4800, 2400, 19200]) {
       configs.push(
         { baudRate, dataBits: 7, stopBits: 1, parity: 'even', flowControl: 'none' },
@@ -1794,7 +1800,7 @@
       const rank = item => usbSerialVendors.has(String(item.vendorId || '').toLowerCase()) ? 0 : item.vendorId ? 1 : 2;
       return rank(a) - rank(b);
     });
-    $('serialUnit').value = 'auto';
+    $('serialUnit').value = preferredScaleSettings?.unit || 'auto';
     $('serialState').textContent = 'تم العثور على ' + rankedPorts.length + ' منفذ. البرنامج يفحص الكابل والبروتوكول وإعدادات الاتصال تلقائيًا...';
     let lastError = '';
     try {
@@ -1804,6 +1810,8 @@
           const config = configs[index];
           autoScanAttemptActive = true;
           deviceExplorerCurrentConfig = { path: port.path, ...config };
+          if (autoScanFlushTimer) clearTimeout(autoScanFlushTimer);
+          autoScanFlushTimer = null;
           autoScanBuffer = '';
           autoScanReadings = [];
           autoScanDetected = null;
