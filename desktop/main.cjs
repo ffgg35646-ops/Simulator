@@ -6,7 +6,6 @@ const net = require('node:net');
 const Database = require('better-sqlite3');
 const { SerialPort } = require('serialport');
 const XLSX = require('xlsx');
-const { checkTrialLicense } = require('./license.cjs');
 
 let db;
 let authSession = null;
@@ -762,16 +761,6 @@ ipcMain.handle('tcp:write', (_event, data) => {
 ipcMain.handle('tcp:disconnect', () => { tcpSocket?.destroy(); tcpSocket = null; return true; });
 
 app.whenReady().then(() => {
-  const license = checkTrialLicense(app.getPath('appData'));
-  if (!license.allowed) {
-    dialog.showErrorBox(
-      'ترخيص البرنامج مطلوب',
-      'انتهت صلاحية هذه النسخة التجريبية أو تعذر التحقق من صلاحيتها.\n\nلابد من ترخيص البرنامج لمتابعة الاستخدام.'
-    );
-    app.quit();
-    return;
-  }
-
   openDatabase();
   seedDefaultAccounts();
   // Operator accounts use the password assigned by the supervisor immediately; no forced first-login reset.
