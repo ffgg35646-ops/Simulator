@@ -1460,3 +1460,13 @@ html.operator-dashboard-only .weight-mode-label select:focus {
 .column-count-control[hidden] { display: none !important; }
 
 .text-button[hidden] { display: none !important; }
+
+
+/* Public Windows Portable download card on the dashboard home */
+.portable-download-card{display:flex;align-items:center;gap:14px;margin:0 0 17px;padding:15px 18px;border-color:#294653;background:linear-gradient(110deg,#142b35,#17232d)}
+.portable-download-icon{width:42px;height:42px;flex:none;border-radius:12px;display:grid;place-items:center;background:#1d4650;color:#7ce2d4;font-size:27px;font-weight:800}
+.portable-download-copy{flex:1;min-width:0}
+.portable-download-copy strong{display:block;color:#f2f7f8;font-size:14px;margin-bottom:4px}
+.portable-download-copy p{margin:0;color:#aebdc5;font-size:12px;line-height:1.7}
+.portable-download-button{white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+@media(max-width:700px){.portable-download-card{align-items:flex-start;flex-wrap:wrap;padding:13px}.portable-download-copy{flex:1 1 calc(100% - 60px)}.portable-download-button{width:100%;margin-top:3px}}

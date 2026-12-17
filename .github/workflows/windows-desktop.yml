@@ -33,3 +33,12 @@ jobs:
           path: release/*.exe
           if-no-files-found: error
           retention-days: 30
+      - name: Publish Portable download to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: portable-${{ github.run_number }}
+          name: "نسخة الميزان Portable — Build ${{ github.run_number }}"
+          make_latest: true
+          generate_release_notes: true
+          files: release/Weighbridge-Simulator-1.0.0-x64-Portable.exe
+
